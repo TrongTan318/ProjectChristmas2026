@@ -46,7 +46,7 @@ Test tích hợp: `RUN_INTEGRATION=true DATABASE_URL=<db test riêng> npx vitest
 - Vai trò **Lớp** (`TEAM`, 1 tài khoản/lớp, gắn `users.team_id`, đăng nhập bằng `username`): chỉ vào `/admin/stages` của lớp mình — tải/xóa/đổi vị trí ảnh, ★ đại diện, đổi tên/mô tả/ẩn giai đoạn. **Mặc định từ chối**: `getCurrentAdmin`/`requireAdmin` không nhận tài khoản lớp (mọi trang/API cũ tự chặn); chỉ chỗ đã kiểm tra theo lớp mới dùng `getCurrentUser`/`requireUser` + `requireProductAccess` (`canManageProduct` trong `src/domain/access.ts`). Tạo tài khoản lớp ở `/admin/users` (Super Admin + mật khẩu; tạo nhanh: mật khẩu ngẫu nhiên chỉ hiện 1 lần).
 - Soft delete (`deletedAt`); khi xóa mềm bản ghi có cột unique thì đổi tên/slug để không chặn bản ghi mới.
 - Giờ lưu UTC, hiển thị `Asia/Ho_Chi_Minh` (`src/lib/format.ts`).
-- Nội dung do admin nhập hiển thị dạng text (`whitespace-pre-line`), **không render HTML**.
+- Nội dung do admin nhập hiển thị dạng text (`whitespace-pre-line`), **không render HTML**. Ngoại lệ duy nhất có định dạng: "Ý nghĩa tác phẩm" trên trang `/trien-lam/<slug>` — lưu bằng **ký hiệu trong văn bản thường** (`**đậm**`, `*nghiêng*`, `==tô vàng==`, dòng `• `/`- `/`1. ` = danh sách), `parseRichText` (`src/lib/rich-text.ts`, có unit test) → `RichText` dựng phần tử React (vẫn không HTML thô, không `dangerouslySetInnerHTML`); admin nhập bằng `RichTextEditor` (thanh công cụ + xem trước; thao tác bọc/gỡ ký hiệu, danh sách, Enter là hàm thuần trong `src/lib/rich-text-edit.ts`, có unit test — `*` đếm theo số sao liền nhau: 1 nghiêng, 2 đậm, 3 đậm + nghiêng). Nơi khác (trang chủ, mô tả ngắn, vật phẩm cá nhân…) giữ chữ thường.
 
 ## Quy ước code
 

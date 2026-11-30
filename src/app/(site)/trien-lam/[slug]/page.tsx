@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Ornament } from '@/components/site/Decor';
 import { Reveal } from '@/components/site/Reveal';
+import { RichText } from '@/components/site/RichText';
 import { VoteCodeDialog } from '@/components/site/VoteCodeDialog';
 import { getVotingState } from '@/domain/voting';
 import { StageGallery } from '@/components/site/StageGallery';
@@ -38,18 +39,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function Section({ title, children }: { title: string; children: string }) {
+/** `rich`: hiểu ký hiệu định dạng (đậm / nghiêng / tô vàng / danh sách) — chỉ dùng cho "Ý nghĩa tác phẩm". */
+function Section({ title, children, rich = false }: { title: string; children: string; rich?: boolean }) {
   const paragraphs = splitParagraphs(children);
   if (!paragraphs.length) return null;
   return (
     <Reveal>
       <section className="border-t border-gold-dark/25 pt-8">
         <h2 className="font-serif text-2xl font-semibold text-burgundy-dark sm:text-3xl">{title}</h2>
-        <div className="prose-museum mt-4 text-lg leading-relaxed text-ink/85">
-          {paragraphs.map((p, i) => (
-            <p key={i} className="whitespace-pre-line">{p}</p>
-          ))}
-        </div>
+        {rich ? (
+          <RichText text={children} className="mt-4 text-lg leading-relaxed text-ink/85" />
+        ) : (
+          <div className="prose-museum mt-4 text-lg leading-relaxed text-ink/85">
+            {paragraphs.map((p, i) => (
+              <p key={i} className="whitespace-pre-line">{p}</p>
+            ))}
+          </div>
+        )}
       </section>
     </Reveal>
   );
@@ -165,7 +171,9 @@ export default async function ProductPage({ params }: Props) {
       {(product.meaning.trim() || product.team?.members?.trim()) && (
         <div className="bg-parchment-texture py-16 sm:py-20">
           <div className="mx-auto max-w-3xl space-y-10 px-4 sm:px-6">
-            <Section title="Ý nghĩa tác phẩm">{product.meaning}</Section>
+            <Section title="Ý nghĩa tác phẩm" rich>
+              {product.meaning}
+            </Section>
             {product.team?.members && <Section title="Thành viên thực hiện">{product.team.members}</Section>}
           </div>
         </div>

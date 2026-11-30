@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Không quét file test: chuỗi kiểu "[b:[i:chữ]]" trong test bị Tailwind hiểu nhầm thành class, sinh CSS lỗi khi build. */
+@source not "../../tests";
+
 @theme {
   --color-gold: #d4af37;
   --color-gold-light: #f3dc8a;
