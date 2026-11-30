@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import type { ActionState } from '@/lib/action';
-import { normalizeNewlines, slugify } from '@/lib/format';
+import { normalizeMultiline, normalizeNewlines, slugify } from '@/lib/format';
 import { parseYoutubeId } from '@/lib/media';
 import { bool, int, runAction, str, UserError } from '@/server/action';
 import { audit } from '@/server/audit';
@@ -68,7 +68,8 @@ export async function updateProduct(_prev: ActionState, form: FormData) {
     const data = productSchema.parse({
       name: str(form, 'name'),
       slug: str(form, 'slug'),
-      shortDescription: str(form, 'shortDescription'),
+      // Giữ chỗ admin nhấn Enter (trang tác phẩm hiển thị đúng chỗ xuống dòng), dọn CRLF / dòng trống thừa
+      shortDescription: normalizeMultiline(str(form, 'shortDescription')),
       meaning: normalizeNewlines(str(form, 'meaning')),
       sortOrder: int(form, 'sortOrder'),
     });
