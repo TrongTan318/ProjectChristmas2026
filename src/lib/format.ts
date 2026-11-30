@@ -72,6 +72,24 @@ export function normalizeNewlines(text: string): string {
   return text.replace(/\r\n?/g, '\n');
 }
 
+/**
+ * Chữ ngắn nhiều dòng do admin nhập (vd. "Mô tả ngắn"): giữ chỗ xuống dòng admin muốn, nhưng dọn
+ * CRLF, khoảng trắng cuối dòng, nhiều dòng trống liền nhau (tối đa 1 dòng trống) và dòng trống đầu/cuối.
+ */
+export function normalizeMultiline(text: string): string {
+  return normalizeNewlines(text)
+    .split('\n')
+    .map((l) => l.trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Gộp thành một dòng (mô tả khi chia sẻ link, thẻ meta): mọi xuống dòng / khoảng trắng liền nhau → 1 dấu cách. */
+export function singleLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 /** Tách đoạn theo dòng trống (nhận cả CRLF có sẵn trong DB), bỏ đoạn rỗng. */
 export function splitParagraphs(text: string): string[] {
   return normalizeNewlines(text)

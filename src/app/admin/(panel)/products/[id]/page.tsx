@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionForm, SubmitButton } from '@/components/admin/ActionForm';
 import { RichTextEditor } from '@/components/admin/RichTextEditor';
-import { Card, Checkbox, Field, Input, PageHeader, Select, Textarea, btn } from '@/components/admin/ui';
+import { ShortTextField } from '@/components/admin/ShortTextField';
+import { Card, Checkbox, Field, Input, PageHeader, Select, btn } from '@/components/admin/ui';
 import { teamLabel } from '@/lib/format';
 import { requireAdmin } from '@/server/auth';
 import { prisma } from '@/server/db';
@@ -48,9 +49,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
               <Input name="slug" maxLength={80} defaultValue={product.slug} />
             </Field>
           </div>
-          <Field label="Mô tả ngắn" hint="Tối đa 500 ký tự, hiển thị trên thẻ sản phẩm và khi chia sẻ">
-            <Textarea name="shortDescription" rows={2} maxLength={500} defaultValue={product.shortDescription} />
-          </Field>
+          <ShortTextField name="shortDescription" label="Mô tả ngắn" rows={4} maxLength={500} defaultValue={product.shortDescription} />
           <RichTextEditor
             name="meaning"
             label="Ý nghĩa tác phẩm"

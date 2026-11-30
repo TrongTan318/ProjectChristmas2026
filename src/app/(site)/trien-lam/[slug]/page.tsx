@@ -2,13 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Ornament } from '@/components/site/Decor';
+import { BalancedText } from '@/components/site/BalancedText';
 import { Reveal } from '@/components/site/Reveal';
 import { RichText } from '@/components/site/RichText';
 import { VoteCodeDialog } from '@/components/site/VoteCodeDialog';
 import { getVotingState } from '@/domain/voting';
 import { StageGallery } from '@/components/site/StageGallery';
 import { YouTubeFacade } from '@/components/site/YouTubeFacade';
-import { splitParagraphs } from '@/lib/format';
+import { singleLine, splitParagraphs } from '@/lib/format';
 import { fileUrl, mediaUrl } from '@/lib/media';
 import { ViewCount } from '@/components/site/ViewCount';
 import { ViewTracker } from '@/components/site/ViewTracker';
@@ -26,12 +27,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProductBySlug(contest.id, slug);
   if (!product) return { title: 'Không tìm thấy' };
   const cover = product.images[0];
+  // Mô tả khi chia sẻ link (Zalo / Facebook): một đoạn liền, không mang theo chỗ xuống dòng
+  const description = singleLine(product.shortDescription);
   return {
     title: product.name,
-    description: product.shortDescription || `Hang đá của ${product.team?.className ?? ''}`,
+    description: description || `Hang đá của ${product.team?.className ?? ''}`,
     openGraph: {
       title: `${product.name} — ${contest.name}`,
-      description: product.shortDescription,
+      description,
       type: 'article',
       images: cover ? [{ url: mediaUrl(cover.key, 1600), width: cover.width, height: cover.height }] : undefined,
     },
@@ -100,7 +103,7 @@ export default async function ProductPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'CreativeWork',
     name: product.name,
-    description: product.shortDescription,
+    description: singleLine(product.shortDescription),
     creator: { '@type': 'Organization', name: `${product.team?.className ?? ''} ${product.team?.name ?? ''}`.trim() },
     image: product.images.slice(0, 5).map((i) => mediaUrl(i.key, 1600)),
   };
@@ -141,7 +144,12 @@ export default async function ProductPage({ params }: Props) {
 
           <div className="mx-auto max-w-3xl text-center">
             {product.shortDescription && (
-              <p className="mt-6 text-lg leading-relaxed text-ivory/85 sm:text-xl">{product.shortDescription}</p>
+              // Xuống dòng đúng chỗ admin nhấn Enter (pre-line); tự ngắt dòng thì cân đối độ dài các dòng
+              // (BalancedText — chạy cả trên điện thoại, nơi CSS balance bỏ qua đoạn > 6 dòng).
+              <BalancedText
+                text={product.shortDescription}
+                className="mt-6 text-lg leading-relaxed whitespace-pre-line text-pretty text-ivory/85 sm:text-xl sm:text-balance"
+              />
             )}
             {product.team?.leaderName && (
               <p className="mt-6 text-sm text-ivory/60">Huynh trưởng phụ trách: {product.team.leaderName}</p>
