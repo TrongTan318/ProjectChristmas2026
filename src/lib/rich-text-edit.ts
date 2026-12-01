@@ -1,4 +1,4 @@
-import { classifyLine } from './rich-text';
+import { ALIGN_MARK, classifyLine, splitAlign, type Align } from './rich-text';
 
 /**
  * Thao tác của thanh công cụ định dạng (ô nhập "Ý nghĩa tác phẩm") dưới dạng hàm thuần để kiểm thử được.
@@ -55,7 +55,10 @@ function unwrapInside(t: string, m: Marker): string | null {
 
 /** Tách một dòng: dấu đầu dòng (chỉ khi dòng bắt đầu tại đầu dòng thật) / khoảng trắng đầu, phần chữ, khoảng trắng cuối. */
 function splitLine(line: string, atLineStart: boolean) {
-  const prefix = (atLineStart ? LIST_PREFIX.exec(line)?.[1] : undefined) ?? /^\s*/.exec(line)![0];
+  // Đầu dòng thật: ký hiệu căn lề ("[giữa] ") và dấu đầu dòng luôn nằm NGOÀI ký hiệu đậm / nghiêng
+  const alignLen = atLineStart ? splitAlign(line).length : 0;
+  const afterAlign = line.slice(alignLen);
+  const prefix = line.slice(0, alignLen) + ((atLineStart ? LIST_PREFIX.exec(afterAlign)?.[1] : undefined) ?? /^\s*/.exec(afterAlign)![0]);
   const rest = line.slice(prefix.length);
   const trail = /\s*$/.exec(rest)![0];
   return { prefix, core: rest.slice(0, rest.length - trail.length), trail };
@@ -106,24 +109,54 @@ export function toggleWrap(v: string, s: number, e: number, m: Marker, placehold
 
 const prefixFor = (kind: ListKind, n: number) => (kind === 'dot' ? '• ' : kind === 'dash' ? '- ' : `${n}. `);
 
-/** Nút danh sách: biến các dòng đang chọn (hoặc dòng có con trỏ) thành danh sách; đã đúng loại thì bỏ. */
-export function toggleList(v: string, s: number, e0: number, kind: ListKind): Edit {
+/** Các dòng chứa vùng chọn (hoặc dòng có con trỏ): [start, end) tính theo đầu / cuối dòng. */
+function lineRange(v: string, s: number, e0: number) {
   let e = e0;
   if (e > s && v[e - 1] === '\n') e -= 1; // chọn tới đầu dòng sau thì không tính dòng đó
   const start = v.lastIndexOf('\n', s - 1) + 1;
   const nl = v.indexOf('\n', e);
   const end = nl === -1 ? v.length : nl;
-  const lines = v.slice(start, end).split('\n');
+  return { start, end, lines: v.slice(start, end).split('\n') };
+}
+
+/** Bỏ ký hiệu căn lề ở đầu dòng (nếu có). */
+const withoutAlign = (l: string) => l.slice(splitAlign(l).length);
+
+/** Nút danh sách: biến các dòng đang chọn (hoặc dòng có con trỏ) thành danh sách; đã đúng loại thì bỏ. */
+export function toggleList(v: string, s: number, e0: number, kind: ListKind): Edit {
+  const { start, end, lines } = lineRange(v, s, e0);
   const filled = lines.filter((l) => l.trim());
-  const allHave = filled.length > 0 && filled.every((l) => classifyLine(l).kind === kind);
+  const allHave = filled.length > 0 && filled.every((l) => classifyLine(withoutAlign(l)).kind === kind);
   let n = 0;
   const text = lines
     .map((l) => {
       if (!l.trim() && lines.length > 1) return l;
-      const body = l.replace(LIST_PREFIX, '');
+      // Danh sách luôn căn trái → bỏ ký hiệu căn lề khi biến dòng thành mục danh sách
+      const body = withoutAlign(l).replace(LIST_PREFIX, '');
       if (allHave) return body;
       n += 1;
       return prefixFor(kind, n) + body;
+    })
+    .join('\n');
+  return { start, end, text, selStart: start + text.length, selEnd: start + text.length };
+}
+
+/**
+ * Nút Căn trái / giữa / phải: căn các dòng đang chọn (hoặc dòng có con trỏ) bằng ký hiệu đầu dòng.
+ * Căn trái = bỏ ký hiệu. Bấm lại đúng kiểu mà TẤT CẢ dòng đã có → về căn trái. Dòng trống và dòng danh sách
+ * (luôn căn trái) giữ nguyên.
+ */
+export function setAlign(v: string, s: number, e0: number, align: Align): Edit {
+  const { start, end, lines } = lineRange(v, s, e0);
+  const target = (l: string) => l.trim() !== '' && withoutAlign(l).trim() !== '' && classifyLine(withoutAlign(l)).kind === 'p';
+  const eligible = lines.filter(target);
+  const allAlready = align !== 'left' && eligible.length > 0 && eligible.every((l) => splitAlign(l).align === align);
+  const next: Align = allAlready ? 'left' : align;
+  const text = lines
+    .map((l) => {
+      if (!target(l)) return l;
+      const body = withoutAlign(l).replace(/^[ \t]+/, '');
+      return next === 'left' ? body : `${ALIGN_MARK[next]} ${body}`;
     })
     .join('\n');
   return { start, end, text, selStart: start + text.length, selEnd: start + text.length };

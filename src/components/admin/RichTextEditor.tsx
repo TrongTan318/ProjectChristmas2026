@@ -2,7 +2,8 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { RichText } from '@/components/site/RichText';
-import { listEnter, toggleList as listEdit, toggleWrap, type Edit, type ListKind, type Marker } from '@/lib/rich-text-edit';
+import type { Align } from '@/lib/rich-text';
+import { listEnter, setAlign, toggleList as listEdit, toggleWrap, type Edit, type ListKind, type Marker } from '@/lib/rich-text-edit';
 
 /**
  * Ô nhập "Ý nghĩa tác phẩm" có thanh công cụ kiểu Word. Nút chỉ chèn KÝ HIỆU vào văn bản thường
@@ -50,6 +51,11 @@ export function RichTextEditor({
   const toggleList = (kind: ListKind) => {
     const el = ref.current;
     if (el) apply(listEdit(el.value, el.selectionStart, el.selectionEnd, kind));
+  };
+
+  const align = (a: Align) => {
+    const el = ref.current;
+    if (el) apply(setAlign(el.value, el.selectionStart, el.selectionEnd, a));
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -106,6 +112,16 @@ export function RichTextEditor({
           <ToolButton label="Danh sách đánh số" onClick={() => toggleList('num')}>
             <ListIcon mark="num" />
           </ToolButton>
+          <span aria-hidden className="mx-1 h-6 w-px bg-zinc-300" />
+          <ToolButton label="Căn trái (dòng đang chọn)" onClick={() => align('left')}>
+            <AlignIcon mode="left" />
+          </ToolButton>
+          <ToolButton label="Căn giữa (dòng đang chọn)" onClick={() => align('center')}>
+            <AlignIcon mode="center" />
+          </ToolButton>
+          <ToolButton label="Căn phải (dòng đang chọn)" onClick={() => align('right')}>
+            <AlignIcon mode="right" />
+          </ToolButton>
         </div>
         <textarea
           ref={ref}
@@ -121,7 +137,8 @@ export function RichTextEditor({
         />
       </div>
       <p id={`${id}-hint`} className="text-xs text-zinc-500">
-        {hint ?? 'Bôi đen chữ rồi bấm nút.'} Ký hiệu: **đậm**, *nghiêng*, ==tô vàng==; dòng bắt đầu bằng “• ”, “- ” hoặc “1. ” là danh sách. Xuống dòng 2 lần để tách đoạn.
+        {hint ?? 'Bôi đen chữ rồi bấm nút.'} Ký hiệu: **đậm**, *nghiêng*, ==tô vàng==; dòng bắt đầu bằng “• ”, “- ” hoặc “1. ” là danh sách;
+        “[giữa] ” / “[phải] ” ở đầu dòng là căn giữa / căn phải dòng đó (nút căn lề tự chèn). Xuống dòng 2 lần để tách đoạn.
         <span className="float-right tabular-nums">
           {value.length.toLocaleString('vi-VN')}/{maxLength.toLocaleString('vi-VN')}
         </span>
@@ -154,6 +171,16 @@ function ToolButton({ label, onClick, children }: { label: string; onClick: () =
     >
       {children}
     </button>
+  );
+}
+
+function AlignIcon({ mode }: { mode: Align }) {
+  // 4 vạch ngang: vạch dài cố định, vạch ngắn dồn sang trái / giữa / phải
+  const short = mode === 'left' ? 'M4 10h10M4 18h10' : mode === 'center' ? 'M7 10h10M7 18h10' : 'M10 10h10M10 18h10';
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <path d={`M4 6h16M4 14h16 ${short}`} />
+    </svg>
   );
 }
 

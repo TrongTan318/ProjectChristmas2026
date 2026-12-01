@@ -4,6 +4,7 @@ import { normalizeNewlines } from './format';
  * Định dạng đơn giản cho "Ý nghĩa tác phẩm" — lưu bằng KÝ HIỆU trong văn bản thường, KHÔNG lưu / hiển thị HTML:
  *   **đậm**   *nghiêng*   ==tô vàng nhấn mạnh==
  *   dòng "• …" (hoặc "* …") = chấm tròn · "- …" (hoặc "– …") = gạch đầu dòng · "1. …" = đánh số
+ *   đầu dòng "[giữa] " / "[phải] " = căn giữa / căn phải dòng đó (không ký hiệu = trái; "[trái] " cũng = trái)
  * Đoạn văn cách nhau bằng dòng trống; xuống dòng đơn giữ nguyên trong đoạn.
  * Ký hiệu không đóng / sai chỗ → hiện nguyên chữ (không bao giờ làm vỡ trang).
  */
@@ -12,8 +13,23 @@ export type InlineNode =
   | { type: 'text'; text: string }
   | { type: 'bold' | 'italic' | 'mark'; children: InlineNode[] };
 
+export type Align = 'left' | 'center' | 'right';
+
+export const ALIGN_MARK: Record<Exclude<Align, 'left'>, string> = { center: '[giữa]', right: '[phải]' };
+const ALIGN_NAMES: Record<string, Align> = { 'giữa': 'center', 'phải': 'right', 'trái': 'left' };
+
+/**
+ * Ký hiệu căn lề ở đầu dòng: trả về kiểu căn + độ dài phần ký hiệu (kể cả khoảng trắng sau) để cắt khỏi dòng.
+ * So tên ở dạng NFC nên chữ dấu tách rời (NFD) vẫn nhận. Không phải ký hiệu hợp lệ → { align: 'left', length: 0 }.
+ */
+export function splitAlign(line: string): { align: Align; length: number } {
+  const m = /^\s*\[([^\]\n]{2,12})\][ \t]*/.exec(line);
+  const align = m ? ALIGN_NAMES[m[1]!.normalize('NFC').toLowerCase()] : undefined;
+  return align ? { align, length: m![0].length } : { align: 'left', length: 0 };
+}
+
 export type RichBlock =
-  | { type: 'paragraph'; lines: InlineNode[][] }
+  | { type: 'paragraph'; lines: InlineNode[][]; align: Align[] }
   | { type: 'list'; style: 'dot' | 'dash'; items: InlineNode[][] }
   | { type: 'ordered'; start: number; items: InlineNode[][] };
 
@@ -111,12 +127,16 @@ export function parseRichText(text: string): RichBlock[] {
   for (const chunk of chunks) {
     const lines = chunk.split('\n').filter((l, idx, arr) => !(l.trim() === '' && (idx === 0 || idx === arr.length - 1)));
     let current: RichBlock | null = null;
-    for (const raw of lines) {
+    for (const rawLine of lines) {
+      // Ký hiệu căn lề đứng đầu dòng; dòng danh sách luôn căn trái nên ký hiệu chỉ có tác dụng với đoạn văn
+      const { align, length } = splitAlign(rawLine);
+      const raw = rawLine.slice(length);
       if (raw.trim() === '') continue;
       const line = classifyLine(raw);
       if (line.kind === 'p') {
-        if (current?.type !== 'paragraph') blocks.push((current = { type: 'paragraph', lines: [] }));
+        if (current?.type !== 'paragraph') blocks.push((current = { type: 'paragraph', lines: [], align: [] }));
         current.lines.push(parseInline(line.text.trim()));
+        current.align.push(align);
       } else if (line.kind === 'num') {
         if (current?.type !== 'ordered') blocks.push((current = { type: 'ordered', start: line.n, items: [] }));
         current.items.push(parseInline(line.text.trim()));
