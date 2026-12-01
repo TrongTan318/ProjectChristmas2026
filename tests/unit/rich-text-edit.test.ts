@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listEnter, toggleList, toggleWrap, type Edit } from '@/lib/rich-text-edit';
+import { listEnter, setAlign, toggleList, toggleWrap, type Edit } from '@/lib/rich-text-edit';
 
 /** Áp một thay đổi vào chuỗi; trả về chuỗi mới + đoạn đang được chọn sau khi sửa. */
 const apply = (v: string, e: Edit | null) => {
@@ -107,6 +107,61 @@ describe('toggleList — chấm tròn / gạch đầu dòng / đánh số', () =
   it('dòng có định dạng vẫn giữ nguyên chữ', () => {
     const v = '**Giấy** kraft';
     expect(apply(v, toggleList(v, 0, 0, 'dash')).value).toBe('- **Giấy** kraft');
+  });
+});
+
+describe('setAlign — căn trái / giữa / phải theo dòng', () => {
+  it('con trỏ trong 1 dòng → chỉ dòng đó được căn, dòng khác giữ nguyên', () => {
+    const v = 'Dòng 1\nDòng 2\nDòng 3';
+    expect(apply(v, setAlign(v, 9, 9, 'center')).value).toBe('Dòng 1\n[giữa] Dòng 2\nDòng 3');
+    expect(apply(v, setAlign(v, 0, 0, 'right')).value).toBe('[phải] Dòng 1\nDòng 2\nDòng 3');
+  });
+  it('bôi đen nhiều dòng → căn tất cả các dòng đó, bỏ qua dòng trống', () => {
+    const v = 'A\n\nB\nC';
+    expect(apply(v, setAlign(v, 0, v.length, 'center')).value).toBe('[giữa] A\n\n[giữa] B\n[giữa] C');
+  });
+  it('đổi từ giữa sang phải (thay ký hiệu, không chồng 2 ký hiệu)', () => {
+    const v = '[giữa] A';
+    expect(apply(v, setAlign(v, 8, 8, 'right')).value).toBe('[phải] A');
+  });
+  it('bấm lại nút đang chọn → về căn trái; nút Căn trái → bỏ ký hiệu', () => {
+    expect(apply('[giữa] A', setAlign('[giữa] A', 8, 8, 'center')).value).toBe('A');
+    expect(apply('[phải] A', setAlign('[phải] A', 0, 0, 'left')).value).toBe('A');
+    expect(apply('A', setAlign('A', 0, 0, 'left')).value).toBe('A');
+  });
+  it('nhiều dòng lẫn lộn → căn hết theo nút bấm (chỉ gỡ khi TẤT CẢ đã đúng loại đó)', () => {
+    const v = '[giữa] A\nB';
+    expect(apply(v, setAlign(v, 0, v.length, 'center')).value).toBe('[giữa] A\n[giữa] B');
+    const w = '[giữa] A\n[giữa] B';
+    expect(apply(w, setAlign(w, 0, w.length, 'center')).value).toBe('A\nB');
+  });
+  it('dòng danh sách không đổi (danh sách luôn căn trái)', () => {
+    const v = '• Giấy\nĐoạn văn';
+    expect(apply(v, setAlign(v, 0, v.length, 'center')).value).toBe('• Giấy\n[giữa] Đoạn văn');
+  });
+  it('giữ nguyên định dạng trong dòng', () => {
+    const v = '**Đêm** *Thánh*';
+    expect(apply(v, setAlign(v, 3, 3, 'center')).value).toBe('[giữa] **Đêm** *Thánh*');
+  });
+});
+
+describe('căn lề kết hợp với các nút khác', () => {
+  it('in đậm cả dòng đã căn giữa → ký hiệu căn lề ở ngoài', () => {
+    const v = '[giữa] Đêm Thánh';
+    expect(apply(v, toggleWrap(v, 0, v.length, '**', 'x'))).toEqual({ value: '[giữa] **Đêm Thánh**', selected: 'Đêm Thánh' });
+  });
+  it('chọn nhiều dòng có căn lề rồi in đậm / bỏ đậm', () => {
+    const v = '[giữa] A\n[phải] B';
+    const bold = apply(v, toggleWrap(v, 0, v.length, '**', 'x')).value;
+    expect(bold).toBe('[giữa] **A**\n[phải] **B**');
+    expect(apply(bold, toggleWrap(bold, 0, bold.length, '**', 'x')).value).toBe('[giữa] A\n[phải] B');
+  });
+  it('biến dòng căn giữa thành danh sách → bỏ ký hiệu căn lề (danh sách căn trái)', () => {
+    const v = '[giữa] Giấy\n[phải] Đá';
+    expect(apply(v, toggleList(v, 0, v.length, 'dot')).value).toBe('• Giấy\n• Đá');
+  });
+  it('Enter ở dòng căn giữa → Enter bình thường (dòng mới căn trái)', () => {
+    expect(listEnter('[giữa] Đêm', 10, 10)).toBeNull();
   });
 });
 

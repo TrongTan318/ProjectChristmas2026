@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { parseRichText, type InlineNode, type RichBlock } from '@/lib/rich-text';
+import { parseRichText, type Align, type InlineNode, type RichBlock } from '@/lib/rich-text';
 import { cn } from '@/lib/format';
 
 /**
@@ -13,17 +13,43 @@ export function RichText({ text, className }: { text: string; className?: string
   return <div className={cn('space-y-4', className)}>{blocks.map((b, i) => <Block key={i} block={b} />)}</div>;
 }
 
+const ALIGN_CLASS: Record<Align, string> = { left: '', center: 'text-center text-balance', right: 'text-right' };
+
+function Lines({ lines }: { lines: InlineNode[][] }) {
+  return lines.map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && <br />}
+      <Inline nodes={line} />
+    </Fragment>
+  ));
+}
+
 function Block({ block }: { block: RichBlock }) {
   if (block.type === 'paragraph') {
+    // Cả đoạn căn trái (phần lớn nội dung, dữ liệu cũ) → giữ nguyên 1 thẻ <p> như trước
+    if (block.align.every((a) => a === 'left')) {
+      return (
+        <p>
+          <Lines lines={block.lines} />
+        </p>
+      );
+    }
+    // Có dòng căn giữa / phải → gom các dòng liền nhau cùng kiểu căn thành từng khối, không chèn khoảng cách đoạn
+    const runs: { align: Align; lines: InlineNode[][] }[] = [];
+    block.lines.forEach((line, i) => {
+      const align = block.align[i] ?? 'left';
+      const last = runs.at(-1);
+      if (last && last.align === align) last.lines.push(line);
+      else runs.push({ align, lines: [line] });
+    });
     return (
-      <p>
-        {block.lines.map((line, i) => (
-          <Fragment key={i}>
-            {i > 0 && <br />}
-            <Inline nodes={line} />
-          </Fragment>
+      <div>
+        {runs.map((run, i) => (
+          <p key={i} className={ALIGN_CLASS[run.align]}>
+            <Lines lines={run.lines} />
+          </p>
         ))}
-      </p>
+      </div>
     );
   }
   if (block.type === 'ordered') {
