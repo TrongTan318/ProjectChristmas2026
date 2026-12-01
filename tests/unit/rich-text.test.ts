@@ -83,6 +83,36 @@ describe('parseRichText', () => {
     const blocks = parseRichText('**dòng 1\ndòng 2**');
     expect(blocks[0]!.type === 'paragraph' && blocks[0].lines.map(show)).toEqual(['**dòng 1', 'dòng 2**']);
   });
+  it('căn lề từng dòng: [giữa], [phải]; không ký hiệu = trái', () => {
+    const blocks = parseRichText('[giữa] ==Đêm Thánh Vô Cùng==\nCác em dùng giấy kraft\n[phải] *— Lớp Rước Lễ 1*');
+    expect(blocks).toHaveLength(1);
+    const p = blocks[0]!;
+    expect(p.type === 'paragraph' && p.align).toEqual(['center', 'left', 'right']);
+    expect(p.type === 'paragraph' && p.lines.map(show)).toEqual(['[m:Đêm Thánh Vô Cùng]', 'Các em dùng giấy kraft', '[i:— Lớp Rước Lễ 1]']);
+  });
+  it('[trái] gõ tay → căn trái, ký hiệu không hiện ra', () => {
+    const p = parseRichText('[trái] Dòng trái')[0]!;
+    expect(p.type === 'paragraph' && [p.align, p.lines.map(show)]).toEqual([['left'], ['Dòng trái']]);
+  });
+  it('ký hiệu căn lề gõ sai / không dấu / giữa dòng → hiện nguyên chữ', () => {
+    const p = parseRichText('[giua] a\nb [giữa] c\n[center] d')[0]!;
+    expect(p.type === 'paragraph' && [p.align, p.lines.map(show)]).toEqual([
+      ['left', 'left', 'left'],
+      ['[giua] a', 'b [giữa] c', '[center] d'],
+    ]);
+  });
+  it('ký hiệu căn lề dạng NFD (dấu tách rời) vẫn nhận', () => {
+    const p = parseRichText('[giữa] Đêm'.normalize('NFD'))[0]!;
+    expect(p.type === 'paragraph' && p.align).toEqual(['center']);
+  });
+  it('dòng danh sách luôn căn trái: ký hiệu căn lề trước dấu đầu dòng bị bỏ qua, không hiện ra', () => {
+    const blocks = parseRichText('[giữa] • Giấy\n[phải] 1. Bước một');
+    expect(blocks.map((b) => b.type)).toEqual(['list', 'ordered']);
+    expect(blocks[0]!.type === 'list' && blocks[0].items.map(show)).toEqual(['Giấy']);
+  });
+  it('dòng chỉ có ký hiệu căn lề → bỏ qua như dòng trống', () => {
+    expect(parseRichText('[giữa]\n\nA').map((b) => b.type)).toEqual(['paragraph']);
+  });
   it('dữ liệu CRLF, dòng trống thừa, rỗng', () => {
     expect(parseRichText('A\r\n\r\n\r\nB').map((b) => b.type)).toEqual(['paragraph', 'paragraph']);
     expect(parseRichText('')).toEqual([]);
