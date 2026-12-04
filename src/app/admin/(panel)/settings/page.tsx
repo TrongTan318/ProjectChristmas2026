@@ -56,7 +56,7 @@ export default async function SettingsPage() {
           <Card title="Hiển thị kết quả">
             <p className="text-sm text-zinc-700">
               Số phiếu và bảng xếp hạng <strong>luôn công khai</strong> trên website, tự cập nhật mỗi 10 giây.
-              Mục &quot;Nổi bật&quot; tự lấy 3 hang đá nhiều phiếu nhất (bằng phiếu thì xét lượt xem).
+              Mục &quot;Tác phẩm được bình chọn nhiều nhất&quot; tự lấy 3 hang đá nhiều phiếu nhất; bảng xếp hạng cùng thứ tự (bằng phiếu thì lớp nhiều lượt xem đứng trên, vẫn đồng hạng).
             </p>
           </Card>
 

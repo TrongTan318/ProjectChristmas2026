@@ -120,12 +120,12 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Sản phẩm nổi bật: top 3 theo phiếu, ẩn khi chưa có phiếu */}
+      {/* Được bình chọn nhiều nhất: top 3 theo phiếu (bằng phiếu xét lượt xem), ẩn khi chưa có phiếu */}
       {featured.length > 0 && (
         <section className="snap-page bg-forest">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
             <Reveal>
-              <SectionHeading eyebrow="Phòng trưng bày chính" title="Tác phẩm nổi bật" />
+              <SectionHeading eyebrow="Phòng trưng bày chính" title="Tác phẩm được bình chọn nhiều nhất" />
             </Reveal>
             <div className="mt-14 grid gap-x-8 gap-y-14 md:grid-cols-3">
               {featured.map((p, i) => (
