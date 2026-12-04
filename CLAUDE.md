@@ -21,6 +21,7 @@ docker compose up -d app                     # http://localhost:3000
 
 **Build lại web sau khi sửa code: luôn dùng script** (giữ bản cũ làm dự phòng, tự xóa build cache — máy dev ít dung lượng):
 `powershell -ExecutionPolicy Bypass -File scripts/docker-build.ps1` → người dùng duyệt thì `scripts/docker-accept.ps1` (xóa bản dự phòng), không ưng thì `scripts/docker-rollback.ps1`. Không chạy `docker compose build` trực tiếp, không tải thêm image lớn khi chưa hỏi.
+Dung lượng: Docker Desktop giữ dữ liệu trong `%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx`, file này không tự co. Đã bật sparse (`fsutil sparse setflag`, làm lúc Docker tắt) và giữ cache build tối đa 2 GB (`~\.docker\daemon.json`); 3 script trên tự gọi `scripts/docker-trim.ps1` (fstrim) sau khi dọn để trả chỗ về ổ C. Thấy ổ đầy thì chạy riêng script đó.
 
 Trong container Node 22 (`docker run --rm -v "$PWD:/app" -w /app node:22-alpine ...`): `npm run typecheck`, `npm test`, `npx prisma migrate dev --name <ten>`.
 Test tích hợp: `RUN_INTEGRATION=true DATABASE_URL=<db test riêng> npx vitest run tests/integration`.

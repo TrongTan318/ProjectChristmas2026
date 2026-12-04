@@ -11,4 +11,5 @@ if (docker images -q hangda-app:previous) {
 }
 docker image prune -f | Select-Object -Last 1
 docker builder prune -a -f | Select-Object -Last 1
+powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'docker-trim.ps1')
 docker system df
