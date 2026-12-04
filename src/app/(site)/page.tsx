@@ -125,7 +125,7 @@ export default async function HomePage() {
         <section className="snap-page bg-forest">
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
             <Reveal>
-              <SectionHeading eyebrow="Phòng trưng bày chính" title="Tác phẩm được bình chọn nhiều nhất" />
+              <SectionHeading eyebrow="Phòng trưng bày chính" title={'Tác phẩm được\nbình chọn nhiều nhất'} />
             </Reveal>
             <div className="mt-14 grid gap-x-8 gap-y-14 md:grid-cols-3">
               {featured.map((p, i) => (

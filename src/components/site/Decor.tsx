@@ -22,6 +22,7 @@ export function SectionHeading({
   className,
 }: {
   eyebrow?: string;
+  /** Có thể chứa "\n" để tự chọn chỗ xuống dòng (ngắt theo nghĩa) cho tiêu đề dài. */
   title: string;
   description?: string;
   light?: boolean;
@@ -40,9 +41,18 @@ export function SectionHeading({
         className={cn(
           'font-serif text-3xl leading-tight font-semibold sm:text-4xl md:text-5xl',
           light ? 'text-burgundy-dark' : 'text-gold-gradient',
+          // Màn hình rất hẹp (< 360px): thu chữ một chút để mỗi dòng tự chọn vẫn nằm gọn trên 1 hàng.
+          title.includes('\n') && 'max-[360px]:text-[26px]',
         )}
       >
-        {title}
+        {/* Tiêu đề dài: tự chọn chỗ ngắt bằng "\n" (ngắt theo nghĩa, mỗi dòng căn giữa) thay vì để trình duyệt rớt 1 chữ xuống dòng. */}
+        {title.includes('\n')
+          ? title.split('\n').map((line, i) => (
+              <span key={i} className="block">
+                {line}
+              </span>
+            ))
+          : title}
       </h2>
       <Ornament className={compactOnMobile ? 'mt-3 sm:mt-5' : 'mt-5'} />
       {description && (
