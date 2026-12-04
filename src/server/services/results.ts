@@ -12,6 +12,8 @@ export interface RankingRow {
   className: string;
   coverKey: string | null;
   votes: number;
+  /** Lượt xem — chỉ để sắp thứ tự khi bằng phiếu (vẫn đồng hạng). */
+  views: number;
   percent: number;
 }
 
@@ -31,10 +33,13 @@ async function computeResults(contestId: string): Promise<Results> {
     }),
     prisma.product.findMany({
       where: { contestId, status: 'PUBLISHED', deletedAt: null },
+      // Cùng thứ tự với listProducts: bằng cả phiếu lẫn lượt xem thì thứ tự ổn định, khớp mục bình chọn nhiều nhất.
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: {
         id: true,
         slug: true,
         name: true,
+        viewCount: true,
         team: { select: { name: true, className: true } },
         images: {
           where: { deletedAt: null },
@@ -66,6 +71,7 @@ async function computeResults(contestId: string): Promise<Results> {
       className: p.team?.className ?? '',
       coverKey: p.images[0]?.key ?? null,
       votes: validByProduct.get(p.id) ?? 0,
+      views: p.viewCount,
     })),
   );
 

@@ -61,7 +61,7 @@ export function ProductCard({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
           {featured && (
             <span className="absolute top-3 left-3 rounded-full bg-burgundy/90 px-3 py-1 text-xs font-semibold text-gold-light">
-              ★ Nổi bật
+              ★ Bình chọn nhiều
             </span>
           )}
           {intro && (
