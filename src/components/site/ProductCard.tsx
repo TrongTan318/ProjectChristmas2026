@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ProductListItem } from '@/server/services/content';
 import { cn } from '@/lib/format';
+import { pickIntroVideo } from '@/lib/video';
 import { CardSlideshow } from './CardSlideshow';
 import { Picture } from './Picture';
 import { ViewCount } from './ViewCount';
@@ -18,6 +19,10 @@ export function ProductCard({
   featured?: boolean;
 }) {
   const cover = product.images[0];
+  // Lớp có video giới thiệu: thẻ trông như một clip (khung hình YouTube + nút ▶); bấm vào mở trang lớp,
+  // video nằm sẵn ở đầu trang. Không nhúng trình phát ở đây để trang chủ vẫn nhẹ.
+  const intro = pickIntroVideo(product.videos);
+  const youtubeId = intro?.kind === 'YOUTUBE' ? intro.youtubeId : null;
   return (
     <Link
       href={`/trien-lam/${product.slug}`}
@@ -26,7 +31,16 @@ export function ProductCard({
     >
       <div className="frame-gold transition-transform duration-500 group-hover:-translate-y-1.5">
         <div className={cn('frame-inner relative', large ? 'aspect-[4/5]' : 'aspect-[4/3]')}>
-          {large ? (
+          {youtubeId ? (
+            // hqdefault (480×360) có viền đen trên/dưới với video 16:9 → phóng 4/3 lần để cắt viền.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`}
+              alt={product.name}
+              loading={priority ? 'eager' : 'lazy'}
+              className="h-full w-full scale-[1.34] object-cover transition-transform duration-700 group-hover:scale-[1.4]"
+            />
+          ) : large ? (
             <CardSlideshow
               images={product.images}
               alt={product.name}
@@ -50,10 +64,23 @@ export function ProductCard({
               ★ Nổi bật
             </span>
           )}
-          {product._count.images > 1 && (
-            <span className="absolute right-3 bottom-3 rounded-full bg-ink/75 px-2.5 py-1 text-xs text-ivory">
-              {product._count.images} ảnh
+          {intro && (
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
+              <span className="glass glass-green flex h-16 w-16 items-center justify-center rounded-full shadow-2xl transition-transform duration-500 group-hover:scale-110">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </span>
             </span>
+          )}
+          {intro ? (
+            <span className="absolute right-3 bottom-3 rounded-full bg-ink/75 px-2.5 py-1 text-xs text-ivory">▶ Video</span>
+          ) : (
+            product._count.images > 1 && (
+              <span className="absolute right-3 bottom-3 rounded-full bg-ink/75 px-2.5 py-1 text-xs text-ivory">
+                {product._count.images} ảnh
+              </span>
+            )
           )}
         </div>
       </div>

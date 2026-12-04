@@ -88,7 +88,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
       <Card title="Video">
         <VideoManager
           productId={product.id}
-          videos={product.videos.map((v) => ({ id: v.id, kind: v.kind, youtubeId: v.youtubeId, fileKey: v.fileKey, title: v.title }))}
+          videos={product.videos.map((v) => ({ id: v.id, kind: v.kind, youtubeId: v.youtubeId, fileKey: v.fileKey, title: v.title, isIntro: v.isIntro }))}
         />
         <ActionForm action={addYoutubeVideo} resetOnSuccess className="mt-5 border-t border-zinc-100 pt-5">
           <input type="hidden" name="productId" value={product.id} />
@@ -103,7 +103,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
             <SubmitButton>+ Thêm</SubmitButton>
           </div>
           <div className="mt-2">
-            <Checkbox name="isIntro" label="Video giới thiệu (hiển thị đầu tiên)" />
+            <Checkbox name="isIntro" label="Video giới thiệu (hiện ở đầu trang lớp, thay khung Ảnh đẹp)" />
           </div>
         </ActionForm>
       </Card>

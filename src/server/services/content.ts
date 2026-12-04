@@ -38,6 +38,13 @@ export function listProducts(contestId: string) {
         viewCount: true,
         team: { select: { name: true, className: true } },
         images: coverSelect,
+        // Video giới thiệu (nếu có): thẻ lớp hiện khung hình video thay ảnh (`pickIntroVideo`).
+        videos: {
+          where: { deletedAt: null, isIntro: true },
+          orderBy: { sortOrder: 'asc' },
+          take: 3,
+          select: { kind: true, youtubeId: true, fileKey: true, isIntro: true },
+        },
         _count: { select: { images: { where: { deletedAt: null } } } },
       },
     }),
