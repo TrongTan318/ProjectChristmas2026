@@ -198,13 +198,31 @@ export async function addYoutubeVideo(_prev: ActionState, form: FormData) {
     if (!youtubeId) throw new UserError('Link YouTube không hợp lệ.');
     const count = await prisma.productVideo.count({ where: { productId, deletedAt: null } });
     if (count >= 10) throw new UserError('Tối đa 10 video mỗi sản phẩm.');
-    const video = await prisma.productVideo.create({
-      data: { productId, kind: 'YOUTUBE', youtubeId, title: str(form, 'title').slice(0, 200), isIntro: bool(form, 'isIntro'), sortOrder: count },
+    const isIntro = bool(form, 'isIntro');
+    const video = await prisma.$transaction(async (tx) => {
+      // Mỗi lớp chỉ một video giới thiệu: chọn video mới thì bỏ đánh dấu video cũ.
+      if (isIntro) await tx.productVideo.updateMany({ where: { productId, deletedAt: null }, data: { isIntro: false } });
+      return tx.productVideo.create({
+        data: { productId, kind: 'YOUTUBE', youtubeId, title: str(form, 'title').slice(0, 200), isIntro, sortOrder: count },
+      });
     });
     await audit({ userId: user.id, action: 'video.create', entityType: 'ProductVideo', entityId: video.id, after: video });
     refresh(productId);
     return 'Đã thêm video.';
   });
+}
+
+/** Đặt / bỏ video giới thiệu (hiện ở đầu trang lớp, thay khung Ảnh đẹp). Mỗi lớp tối đa một video. */
+export async function setIntroVideo(videoId: string, on: boolean) {
+  const user = await requireAdmin();
+  const video = await prisma.productVideo.findFirst({ where: { id: videoId, deletedAt: null } });
+  if (!video) return;
+  await prisma.$transaction(async (tx) => {
+    if (on) await tx.productVideo.updateMany({ where: { productId: video.productId, deletedAt: null }, data: { isIntro: false } });
+    await tx.productVideo.update({ where: { id: videoId }, data: { isIntro: on } });
+  });
+  await audit({ userId: user.id, action: 'video.intro', entityType: 'ProductVideo', entityId: videoId, before: { isIntro: video.isIntro }, after: { isIntro: on } });
+  refresh(video.productId);
 }
 
 export async function deleteVideo(videoId: string) {

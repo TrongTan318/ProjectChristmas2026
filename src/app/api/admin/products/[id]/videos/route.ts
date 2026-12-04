@@ -58,8 +58,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const count = await prisma.productVideo.count({ where: { productId: id, deletedAt: null } });
   const title = (request.nextUrl.searchParams.get('title') ?? '').slice(0, 200);
-  const video = await prisma.productVideo.create({
-    data: { productId: id, kind: 'FILE', fileKey: key, title, isIntro: true, sortOrder: count },
+  // Video tải lên là video giới thiệu (đầu trang lớp); mỗi lớp chỉ một → bỏ đánh dấu video cũ.
+  const video = await prisma.$transaction(async (tx) => {
+    await tx.productVideo.updateMany({ where: { productId: id, deletedAt: null }, data: { isIntro: false } });
+    return tx.productVideo.create({ data: { productId: id, kind: 'FILE', fileKey: key, title, isIntro: true, sortOrder: count } });
   });
   await audit({ userId: user.id, action: 'video.upload', entityType: 'ProductVideo', entityId: video.id, after: { key, size } });
   invalidatePublic();

@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 import { btn } from '@/components/admin/ui';
 import { MAX_VIDEO_BYTES } from '@/lib/limits';
 import { fileUrl } from '@/lib/media';
-import { deleteVideo } from '../actions';
+import { deleteVideo, setIntroVideo } from '../actions';
 
 interface Video {
   id: string;
@@ -13,6 +13,8 @@ interface Video {
   youtubeId: string | null;
   fileKey: string | null;
   title: string;
+  /** Video giới thiệu: hiện ở đầu trang lớp, thay khung Ảnh đẹp. */
+  isIntro: boolean;
 }
 
 export function VideoManager({ productId, videos }: { productId: string; videos: Video[] }) {
@@ -54,6 +56,11 @@ export function VideoManager({ productId, videos }: { productId: string; videos:
         {videos.map((v) => (
           <li key={v.id} className="flex items-center gap-3 rounded-lg border border-zinc-200 p-2 text-sm">
             <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs">{v.kind === 'YOUTUBE' ? 'YouTube' : 'MP4'}</span>
+            {v.isIntro && (
+              <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800" title="Hiện ở đầu trang lớp, thay khung Ảnh đẹp">
+                ★ Giới thiệu
+              </span>
+            )}
             <span className="min-w-0 flex-1 truncate">
               {v.title || '(không tiêu đề)'}{' '}
               {v.kind === 'YOUTUBE' ? (
@@ -64,6 +71,14 @@ export function VideoManager({ productId, videos }: { productId: string; videos:
                 <a className="text-burgundy hover:underline" href={fileUrl(v.fileKey!)} target="_blank" rel="noreferrer">xem tệp</a>
               )}
             </span>
+            <button
+              type="button"
+              className={btn.ghost}
+              title={v.isIntro ? 'Bỏ khỏi đầu trang lớp (khung Ảnh đẹp hiện lại)' : 'Hiện ở đầu trang lớp, thay khung Ảnh đẹp'}
+              onClick={() => startTransition(async () => { await setIntroVideo(v.id, !v.isIntro); router.refresh(); })}
+            >
+              {v.isIntro ? 'Bỏ giới thiệu' : 'Đặt làm giới thiệu'}
+            </button>
             <button
               type="button"
               className={`${btn.ghost} !text-red-600`}
