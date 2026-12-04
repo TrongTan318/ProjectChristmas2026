@@ -58,6 +58,8 @@ export function stateToError(state: VotingState): VoteErrorCode | null {
 
 export interface RankedItem {
   votes: number;
+  /** Lượt xem: chỉ để sắp thứ tự khi bằng phiếu, không đổi số hạng. */
+  views?: number;
 }
 
 /**
@@ -71,10 +73,15 @@ export function pickFeatured<T extends RankedItem & { views: number }>(items: T[
     .slice(0, limit);
 }
 
-/** Xếp hạng kiểu thi đấu: đồng phiếu đồng hạng (1, 1, 3...). */
+/**
+ * Xếp hạng kiểu thi đấu: đồng phiếu đồng hạng (1, 1, 3...). Bằng phiếu thì lớp nhiều lượt xem hơn
+ * đứng trên (cùng thứ tự với "được bình chọn nhiều nhất" — `pickFeatured`) nhưng VẪN đồng hạng:
+ * lượt xem dễ bị đẩy lên hơn phiếu nên không dùng để phân định hạng chính thức.
+ * Vẫn bằng cả lượt xem thì giữ thứ tự ban đầu.
+ */
 export function rank<T extends RankedItem>(items: T[]): (T & { rank: number; percent: number })[] {
   const total = items.reduce((s, i) => s + i.votes, 0);
-  const sorted = [...items].sort((a, b) => b.votes - a.votes);
+  const sorted = [...items].sort((a, b) => b.votes - a.votes || (b.views ?? 0) - (a.views ?? 0));
   let lastVotes = -1;
   let lastRank = 0;
   return sorted.map((item, index) => {

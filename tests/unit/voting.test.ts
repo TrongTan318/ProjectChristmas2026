@@ -53,6 +53,32 @@ describe('rank', () => {
   it('không có phiếu → 0%', () => {
     expect(rank([{ votes: 0 }])[0]!.percent).toBe(0);
   });
+  it('bằng phiếu: nhiều lượt xem đứng trên nhưng vẫn đồng hạng', () => {
+    const r = rank([
+      { id: 'a', votes: 95, views: 150 },
+      { id: 'b', votes: 120, views: 300 },
+      { id: 'c', votes: 95, views: 410 },
+      { id: 'd', votes: 80, views: 500 },
+    ]);
+    expect(r.map((x) => [x.id, x.rank])).toEqual([['b', 1], ['c', 2], ['a', 2], ['d', 4]]);
+  });
+  it('lượt xem không bao giờ vượt phiếu', () => {
+    const r = rank([{ id: 'a', votes: 10, views: 0 }, { id: 'b', votes: 9, views: 100000 }]);
+    expect(r.map((x) => [x.id, x.rank])).toEqual([['a', 1], ['b', 2]]);
+  });
+  it('bằng cả phiếu lẫn lượt xem: giữ thứ tự ban đầu', () => {
+    const r = rank([{ id: 'x', votes: 3, views: 7 }, { id: 'y', votes: 3, views: 7 }, { id: 'z', votes: 3, views: 7 }]);
+    expect(r.map((x) => [x.id, x.rank])).toEqual([['x', 1], ['y', 1], ['z', 1]]);
+  });
+  it('cùng thứ tự với pickFeatured (mục được bình chọn nhiều nhất)', () => {
+    const items = [
+      { id: 'a', votes: 5, views: 1 },
+      { id: 'b', votes: 7, views: 0 },
+      { id: 'c', votes: 5, views: 9 },
+      { id: 'd', votes: 5, views: 4 },
+    ];
+    expect(rank(items).slice(0, 3).map((x) => x.id)).toEqual(pickFeatured(items).map((x) => x.id));
+  });
 });
 
 describe('pickFeatured', () => {
