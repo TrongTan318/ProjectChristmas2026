@@ -23,4 +23,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Khởi động bản mới thất bại. Chạ
 # Cache build không cần cho việc quay lại -> xóa ngay. Image mồ côi (bản chưa duyệt bị thay) cũng xóa.
 docker builder prune -a -f | Select-Object -Last 1
 docker image prune -f | Select-Object -Last 1
+# Trả phần vừa dọn về cho ổ C (file ổ ảo của Docker không tự co).
+powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'docker-trim.ps1')
 Write-Host 'Xong. Kiểm tra http://localhost:3000 rồi chạy docker-accept.ps1 (duyệt) hoặc docker-rollback.ps1 (quay lại).'

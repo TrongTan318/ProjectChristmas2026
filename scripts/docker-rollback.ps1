@@ -10,4 +10,5 @@ docker compose up -d --force-recreate app
 if ($LASTEXITCODE -ne 0) { throw 'Khởi động bản dự phòng thất bại.' }
 docker rmi hangda-app:previous | Out-Null   # chỉ gỡ tên "previous", image vẫn là bản đang chạy
 docker image prune -f | Select-Object -Last 1
+powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'docker-trim.ps1')
 Write-Host 'Đã quay về bản dự phòng.'

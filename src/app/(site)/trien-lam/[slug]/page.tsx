@@ -9,7 +9,9 @@ import { VoteCodeDialog } from '@/components/site/VoteCodeDialog';
 import { getVotingState } from '@/domain/voting';
 import { StageGallery } from '@/components/site/StageGallery';
 import { YouTubeFacade } from '@/components/site/YouTubeFacade';
+import { FileVideo } from '@/components/site/FileVideo';
 import { singleLine, splitParagraphs } from '@/lib/format';
+import { pickIntroVideo } from '@/lib/video';
 import { fileUrl, mediaUrl } from '@/lib/media';
 import { ViewCount } from '@/components/site/ViewCount';
 import { ViewTracker } from '@/components/site/ViewTracker';
@@ -96,8 +98,11 @@ export default async function ProductPage({ params }: Props) {
   const position = all.findIndex((p) => p.id === product.id);
   const prev = position > 0 ? all[position - 1] : all[all.length - 1];
   const next = position < all.length - 1 ? all[position + 1] : all[0];
-  const youtubeVideos = product.videos.filter((v) => v.kind === 'YOUTUBE' && v.youtubeId);
-  const fileVideos = product.videos.filter((v) => v.kind === 'FILE' && v.fileKey);
+  // Video giới thiệu: đầu trang, thay khung Ảnh đẹp; không lặp lại ở mục Video cuối trang.
+  const introVideo = pickIntroVideo(product.videos);
+  const otherVideos = product.videos.filter((v) => v.id !== introVideo?.id);
+  const youtubeVideos = otherVideos.filter((v) => v.kind === 'YOUTUBE' && v.youtubeId);
+  const fileVideos = otherVideos.filter((v) => v.kind === 'FILE' && v.fileKey);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -128,8 +133,21 @@ export default async function ProductPage({ params }: Props) {
             <Ornament className="mt-6" />
           </div>
 
-          {/* Ảnh đẹp: hiện ngay khi vào trang, không tiêu đề, trên các giai đoạn */}
-          {featured.length > 0 && (
+          {/* Đầu trang: video giới thiệu (nếu lớp có) thay khung Ảnh đẹp; không thì Ảnh đẹp — không tiêu đề, trên các giai đoạn */}
+          {introVideo ? (
+            <section aria-label="Video giới thiệu" className="mx-auto mt-8 max-w-4xl text-left">
+              <div className="frame-gold">
+                <div className="frame-inner">
+                  {introVideo.kind === 'YOUTUBE' ? (
+                    <YouTubeFacade videoId={introVideo.youtubeId!} title={introVideo.title || product.name} />
+                  ) : (
+                    <FileVideo src={fileUrl(introVideo.fileKey!)} title={introVideo.title || product.name} />
+                  )}
+                </div>
+                {introVideo.title && <p className="museum-plaque mt-3 rounded-sm px-4 py-2 text-center text-sm">{introVideo.title}</p>}
+              </div>
+            </section>
+          ) : featured.length > 0 && (
             <section aria-label="Ảnh đẹp" className="mx-auto mt-8 max-w-4xl text-left">
               <StageLayoutView layout={featuredConfig.layout} images={featured} title={product.name} />
             </section>
@@ -194,9 +212,7 @@ export default async function ProductPage({ params }: Props) {
             {fileVideos.map((v) => (
               <div key={v.id} className="frame-gold">
                 <div className="frame-inner">
-                  <video controls preload="none" playsInline className="aspect-video w-full bg-ink" title={v.title || product.name}>
-                    <source src={fileUrl(v.fileKey!)} type="video/mp4" />
-                  </video>
+                  <FileVideo src={fileUrl(v.fileKey!)} title={v.title || product.name} />
                 </div>
                 {v.title && <p className="museum-plaque mt-3 rounded-sm px-4 py-2 text-center text-sm">{v.title}</p>}
               </div>

@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MEDIA_EVENT, type MediaEventDetail } from './media-events';
 
 interface Track {
   src: string;
@@ -80,6 +81,9 @@ export function MusicPlayer({ tracks }: { tracks: Track[] }) {
   const controlsRef = useRef<HTMLDivElement>(null);
   const queueRef = useRef<Track[]>([]);
   const errorsRef = useRef(0);
+  // Video đang phát trên trang (YouTube / MP4): còn ít nhất một thì nhạc nền nhường tiếng.
+  const mediaRef = useRef(new Set<string>());
+  const resumeAfterMediaRef = useRef(false);
   const [title, setTitle] = useState('');
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(DEFAULT_VOLUME);
@@ -125,6 +129,8 @@ export function MusicPlayer({ tracks }: { tracks: Track[] }) {
       // Chạm vào nút nhạc: để nút tự xử lý.
       if (e?.target instanceof Node && controlsRef.current?.contains(e.target)) return;
       if (!readPreference() || location.pathname.startsWith('/admin')) return cleanup();
+      // Đang xem video: không bật nhạc chen vào (hết video, nhạc tự phát lại).
+      if (mediaRef.current.size > 0) return;
       audio.play().then(cleanup, () => {});
     };
     for (const e of UNLOCK_EVENTS) window.addEventListener(e, unlock, true);
@@ -152,6 +158,10 @@ export function MusicPlayer({ tracks }: { tracks: Track[] }) {
       }
       if (!resumeOnReturn || !readPreference() || location.pathname.startsWith('/admin')) return;
       resumeOnReturn = false;
+      if (mediaRef.current.size > 0) {
+        resumeAfterMediaRef.current = true; // video vẫn đang mở: chờ hết video rồi mới phát
+        return;
+      }
       // Trình duyệt chặn phát lại khi chưa chạm: phát ở lần chạm kế tiếp.
       audio.play().catch(() => window.addEventListener('pointerdown', resumeOnTouch, { once: true, capture: true }));
     };
@@ -160,6 +170,30 @@ export function MusicPlayer({ tracks }: { tracks: Track[] }) {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pointerdown', resumeOnTouch, true);
     };
+  }, [tracks]);
+
+  // Video bắt đầu phát → tạm dừng nhạc (không đổi lựa chọn bật/tắt của khách);
+  // video cuối cùng dừng / hết → phát lại, chỉ khi lúc video bắt đầu nhạc đang phát.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onMedia = (e: Event) => {
+      const { id, playing: mediaPlaying } = (e as CustomEvent<MediaEventDetail>).detail;
+      const active = mediaRef.current;
+      const wasActive = active.size > 0;
+      if (mediaPlaying) active.add(id);
+      else active.delete(id);
+      if (!wasActive && active.size > 0) {
+        resumeAfterMediaRef.current = !audio.paused;
+        audio.pause();
+      } else if (wasActive && active.size === 0) {
+        const resume = resumeAfterMediaRef.current;
+        resumeAfterMediaRef.current = false;
+        if (resume && readPreference() && !location.pathname.startsWith('/admin')) void audio.play().catch(() => {});
+      }
+    };
+    window.addEventListener(MEDIA_EVENT, onMedia);
+    return () => window.removeEventListener(MEDIA_EVENT, onMedia);
   }, [tracks]);
 
   // Ô âm lượng / cụm nút đang mở (điện thoại): chạm ra ngoài hoặc bấm Esc thì đóng.
