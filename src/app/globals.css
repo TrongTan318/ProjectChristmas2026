@@ -596,6 +596,71 @@ body {
   from { opacity: 0; transform: scale(0.3); }
 }
 
+/* Khung kết quả quay số trên trang chủ (LuckyHomeShowcase). */
+.lucky-home-glow {
+  background:
+    radial-gradient(60% 45% at 30% 55%, rgba(212, 175, 55, 0.16), transparent 70%),
+    radial-gradient(40% 35% at 80% 30%, rgba(180, 30, 30, 0.18), transparent 70%);
+}
+.lucky-title-gold {
+  background: linear-gradient(180deg, #fbefc0 0%, #f3dc8a 40%, #c99b2e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.35));
+}
+/* Bảng vàng kết quả quay số (trang chủ): viền vàng kép, mặt đỏ đậm, bảng có đầu cột cố định. */
+.lucky-board {
+  padding: 3px;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #f3dc8a, #9c7a1c 25%, #d4af37 50%, #7a5c10 75%, #f3dc8a);
+  box-shadow: 0 0 50px rgba(212, 175, 55, 0.18), 0 25px 60px rgba(0, 0, 0, 0.5);
+}
+.lucky-board-inner {
+  border-radius: calc(1rem - 3px);
+  background:
+    radial-gradient(70% 40% at 50% 0%, rgba(243, 220, 138, 0.12), transparent 70%),
+    linear-gradient(180deg, #2a0705, #3b0907 40%, #1c0504);
+  box-shadow: inset 0 0 0 6px #2a0705, inset 0 0 0 7px rgba(212, 175, 55, 0.45);
+}
+.lucky-table-wrap {
+  /* Gọn 1 màn hình: trừ thanh menu, tiêu đề bảng, dòng tóm tắt, chữ "cuộn xuống". */
+  max-height: calc(100svh - 23.5rem);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.55) transparent;
+}
+@media (min-width: 640px) {
+  .lucky-table-wrap { max-height: calc(100svh - 25.5rem); }
+}
+.lucky-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.55rem 0.5rem;
+  background: #2a0705;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.55);
+  color: rgba(243, 220, 138, 0.85);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.lucky-table td {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.16);
+  vertical-align: middle;
+}
+.lucky-table tbody tr:nth-child(even) td {
+  background: rgba(212, 175, 55, 0.045);
+}
+.lucky-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+@media (min-width: 640px) {
+  .lucky-table th { padding: 0.7rem 1rem; font-size: 0.8rem; }
+  .lucky-table td { padding: 0.8rem 1rem; }
+}
+
 /* Trang trí Giáng Sinh (.motion-keep) vẫn chạy như tuyết rơi — theo yêu cầu người dùng. */
 @media (prefers-reduced-motion: reduce) {
   *:not(.motion-keep, .motion-keep *),

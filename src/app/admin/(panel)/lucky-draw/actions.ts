@@ -9,6 +9,7 @@ import { requireAdmin, requireSuperAdminWithPassword } from '@/server/auth';
 import { requireActiveContest } from '@/server/contest';
 import {
   deleteLuckyDraw,
+  LUCKY_RESULTS_PLACES,
   getLuckyDrawSettings,
   luckyDrawSettingsSchema,
   resetLuckyDraws,
@@ -22,6 +23,7 @@ function done() {
   revalidatePath('/admin/lucky-draw');
   revalidatePath('/quay-so');
   revalidatePath('/ket-qua');
+  revalidatePath('/');
 }
 
 /** Tốc độ quay, âm lượng, pháo hoa, tiêu đề. Nhạc giữ nguyên (đổi ở phần tải nhạc). */
@@ -75,23 +77,26 @@ export async function resetLuckyDrawResults(_prev: ActionState, form: FormData) 
   });
 }
 
-/** Bật / tắt mục "Kết quả quay số may mắn" trên trang /ket-qua. */
+/** Bật / tắt kết quả quay số ở trang chủ hoặc trang /ket-qua (mỗi nơi riêng). */
 export async function setLuckyResultsVisible(_prev: ActionState, form: FormData) {
   return runAction(async () => {
     const user = await requireAdmin();
     const contest = await requireActiveContest();
+    const place = z.enum(LUCKY_RESULTS_PLACES).parse(str(form, 'place') || 'results');
+    const field = place === 'home' ? 'showOnHome' : 'showOnResults';
     const before = await getLuckyDrawSettings(contest.id);
-    const showOnResults = str(form, 'show') === '1';
-    await saveLuckyDrawSettings(contest.id, { ...before, showOnResults });
+    const show = str(form, 'show') === '1';
+    await saveLuckyDrawSettings(contest.id, { ...before, [field]: show });
     await audit({
       userId: user.id,
-      action: showOnResults ? 'luckydraw.results.show' : 'luckydraw.results.hide',
+      action: `luckydraw.${place}.${show ? 'show' : 'hide'}`,
       entityType: 'Setting',
-      before: { showOnResults: before.showOnResults },
-      after: { showOnResults },
+      before: { [field]: before[field] },
+      after: { [field]: show },
     });
     done();
-    return showOnResults ? 'Đã HIỆN kết quả quay số trên trang Kết quả.' : 'Đã ẨN kết quả quay số khỏi trang Kết quả.';
+    const where = place === 'home' ? 'trang chủ' : 'trang Kết quả';
+    return show ? `Đã HIỆN kết quả quay số trên ${where}.` : `Đã ẨN kết quả quay số khỏi ${where}.`;
   });
 }
 

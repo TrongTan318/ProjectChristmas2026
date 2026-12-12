@@ -5,6 +5,7 @@ import { Countdown } from '@/components/site/Countdown';
 import { CountUp } from '@/components/site/CountUp';
 import { Ornament, SectionHeading } from '@/components/site/Decor';
 import { Hero, type HeroSlide } from '@/components/site/Hero';
+import { LuckyHomeShowcase } from '@/components/site/LuckyHomeShowcase';
 import { Picture } from '@/components/site/Picture';
 import { ProductCard } from '@/components/site/ProductCard';
 import { ResultsBoard } from '@/components/site/ResultsBoard';
@@ -14,11 +15,12 @@ import { dateParts, formatDate } from '@/lib/format';
 import { mediaUrl, parseYoutubeId } from '@/lib/media';
 import { getSiteSettings, requireActiveContest } from '@/server/contest';
 import { listAnnouncements, listBanners, listFeatured, listProducts, listSponsors } from '@/server/services/content';
+import { getPublicLuckyResults } from '@/server/services/lucky-draw';
 import { getResults } from '@/server/services/results';
 
 export default async function HomePage() {
   const contest = await requireActiveContest();
-  const [settings, banners, products, featured, news, sponsors, results] = await Promise.all([
+  const [settings, banners, products, featured, news, sponsors, results, lucky] = await Promise.all([
     getSiteSettings(contest.id),
     listBanners(contest.id),
     listProducts(contest.id),
@@ -26,6 +28,7 @@ export default async function HomePage() {
     listAnnouncements(contest.id, 3),
     listSponsors(contest.id),
     getResults(contest.id),
+    getPublicLuckyResults(contest.id, 'home'),
   ]);
   const featuredIds = new Set(featured.map((p) => p.id));
 
@@ -46,6 +49,9 @@ export default async function HomePage() {
 
   return (
     <>
+      {/* Kết quả quay số may mắn: màn hình đầu tiên khi admin bật; chưa quay số nào thì tự ẩn */}
+      <LuckyHomeShowcase initial={lucky} contestName={contest.name} />
+      <div id="trien-lam-dau-trang" aria-hidden />
       <Hero slides={slides} organizer={contest.organizer} backgroundKey={settings.heroImageKey || null} />
 
       {/* Giới thiệu: chữ lớn cho vừa 1 màn hình PC; dây đèn, trái châu, số đếm chạy cho đỡ trống */}

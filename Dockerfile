@@ -11,6 +11,8 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 ENV NEXT_TELEMETRY_DISABLED=1
+# Mạng chậm: Node 22 chỉ chờ 250ms mỗi lần thử IPv4/IPv6 → prisma generate tải engine bị ETIMEDOUT.
+ENV NODE_OPTIONS=--network-family-autoselection-attempt-timeout=3000
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx prisma generate && npx next build && npm prune --omit=dev
