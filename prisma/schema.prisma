@@ -77,6 +77,7 @@ model User {
   auditLogs        AuditLog[]
   tokenBatches     TokenBatch[]
   invalidatedVotes Vote[]
+  luckyDraws       LuckyDraw[]
 
   @@index([roleId])
   @@index([teamId])
@@ -107,6 +108,7 @@ model Contest {
   sponsors      Sponsor[]
   banners       Banner[]
   musicTracks   MusicTrack[]
+  luckyDraws    LuckyDraw[]
 
   @@index([isActive])
   @@map("contests")
@@ -306,12 +308,39 @@ model VoteToken {
   batch   TokenBatch @relation(fields: [batchId], references: [id])
   zone    Zone?      @relation(fields: [zoneId], references: [id])
   vote    Vote?
+  luckyDraw LuckyDraw?
 
   @@unique([contestId, serial])
   @@index([contestId, status])
   @@index([batchId])
   @@index([zoneId])
   @@map("vote_tokens")
+}
+
+/// Quay số may mắn: mỗi dòng là một số seri phiếu đã trúng. UNIQUE(contest_id, serial) + UNIQUE(token_id)
+/// → một phiếu không trúng 2 lần. Xóa kết quả (quay lại từ đầu) xóa hẳn các dòng, bản đầy đủ lưu ở audit `luckydraw.reset`.
+model LuckyDraw {
+  id        String   @id @default(cuid())
+  contestId String   @map("contest_id")
+  tokenId   String   @unique @map("token_id")
+  serial    Int
+  drawnById String   @map("drawn_by_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  /// Thông tin admin nhập sau khi quay, hiện ở /ket-qua khi bật "showOnResults".
+  prizeName  String?   @map("prize_name")
+  winnerName String?   @map("winner_name")
+  /// Thời điểm nhận giải; null = chưa nhận.
+  claimedAt  DateTime? @map("claimed_at")
+  /// Quay trong "chế độ quay thử": không hiện ở /ket-qua, tự xóa khi tắt chế độ thử.
+  isTest     Boolean   @default(false) @map("is_test")
+
+  contest Contest   @relation(fields: [contestId], references: [id])
+  token   VoteToken @relation(fields: [tokenId], references: [id])
+  drawnBy User      @relation(fields: [drawnById], references: [id])
+
+  @@unique([contestId, serial])
+  @@index([contestId, createdAt])
+  @@map("lucky_draws")
 }
 
 model Vote {
