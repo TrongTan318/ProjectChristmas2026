@@ -420,6 +420,247 @@ body {
   display: none;
 }
 
+/* ---------- Quay số may mắn (/quay-so) ---------- */
+.lucky-stage {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 45%, rgba(84, 44, 42, 0.55), transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 110%, rgba(17, 54, 33, 0.7), transparent 60%),
+    linear-gradient(180deg, #0f0908 0%, #1a0b09 55%, #0b1610 100%);
+}
+/* Nền đỏ dồn dập khi đang quay. */
+.lucky-pulse {
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(230, 57, 70, 0.35), transparent 70%);
+  animation: lucky-pulse 0.9s ease-in-out infinite;
+}
+@keyframes lucky-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
+/* Đèn rọi quét từ 2 góc trên. --spot-speed: thời gian một vòng quét. */
+.lucky-spot {
+  position: absolute;
+  top: -10%;
+  width: 34vmax;
+  height: 130vmax;
+  background: linear-gradient(180deg, rgba(243, 220, 138, 0.35), rgba(243, 220, 138, 0.06) 55%, transparent 80%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  filter: blur(6px);
+  mix-blend-mode: screen;
+  transform-origin: 50% 0;
+  animation: lucky-sweep var(--spot-speed, 7s) ease-in-out infinite alternate;
+}
+.lucky-spot-left {
+  left: 4%;
+  --spot-from: -38deg;
+  --spot-to: 14deg;
+}
+.lucky-spot-right {
+  right: 4%;
+  --spot-from: 38deg;
+  --spot-to: -14deg;
+  animation-delay: calc(var(--spot-speed, 7s) * -0.5);
+}
+@keyframes lucky-sweep {
+  from { transform: rotate(var(--spot-from)); }
+  to { transform: rotate(var(--spot-to)); }
+}
+/* Tia sáng xoay sau số trúng. */
+.lucky-rays {
+  background: repeating-conic-gradient(from 0deg, rgba(243, 220, 138, 0.28) 0deg 8deg, transparent 8deg 22deg);
+  mask-image: radial-gradient(circle, #000 0%, transparent 65%);
+  animation: lucky-rays 16s linear infinite, lucky-fade-in 0.8s ease-out both;
+}
+@keyframes lucky-rays {
+  to { transform: rotate(360deg); }
+}
+@keyframes lucky-fade-in {
+  from { opacity: 0; transform: scale(0.6); }
+}
+/* Ô số: khung vàng, mặt trống cong (tối dần ở mép trên/dưới). */
+.lucky-reel {
+  background: linear-gradient(180deg, #f3dc8a, #9c7a1c 50%, #f3dc8a);
+  box-shadow: 0 0 30px rgba(212, 175, 55, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.lucky-reel-face {
+  background: linear-gradient(180deg, #050302 0%, #2a1310 22%, #3b0907 50%, #2a1310 78%, #050302 100%);
+}
+.lucky-reel-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.65), transparent 30%, transparent 70%, rgba(0, 0, 0, 0.65));
+  pointer-events: none;
+}
+.lucky-digit {
+  color: #fbf8f1;
+  text-shadow: 0 0 18px rgba(243, 220, 138, 0.55);
+}
+.lucky-digit-flip {
+  animation: lucky-flip var(--flip-ms, 70ms) linear both;
+}
+@keyframes lucky-flip {
+  from { transform: translateY(-55%); filter: blur(3px); opacity: 0.4; }
+  to { transform: translateY(0); filter: blur(1.5px); opacity: 1; }
+}
+.lucky-locked .lucky-digit {
+  color: #f3dc8a;
+  text-shadow: 0 0 24px rgba(243, 220, 138, 0.95), 0 0 60px rgba(212, 175, 55, 0.7);
+  animation: lucky-lock 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.lucky-locked.lucky-reel {
+  animation: lucky-reel-glow 0.7s ease-out both;
+}
+@keyframes lucky-lock {
+  0% { transform: translateY(-30%) scale(1.25); filter: blur(2px); }
+  100% { transform: none; filter: none; }
+}
+@keyframes lucky-reel-glow {
+  0% { box-shadow: 0 0 90px 20px rgba(255, 240, 180, 0.95); }
+  100% { box-shadow: 0 0 30px rgba(212, 175, 55, 0.45); }
+}
+/* Rung nhẹ cả cụm ô số lúc đang quay. */
+.lucky-shake {
+  animation: lucky-shake 0.18s linear infinite;
+}
+@keyframes lucky-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1.5px, 1px); }
+  50% { transform: translate(1px, -1.5px); }
+  75% { transform: translate(1.5px, 1px); }
+}
+/* Số trúng: phóng to + nhịp sáng. */
+.lucky-win {
+  animation: lucky-win-pop 0.9s cubic-bezier(0.2, 1.5, 0.35, 1) both, lucky-win-pulse 1.6s 0.9s ease-in-out infinite;
+}
+@keyframes lucky-win-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100% { transform: scale(1.08); }
+}
+@keyframes lucky-win-pulse {
+  0%, 100% { transform: scale(1.08); filter: drop-shadow(0 0 20px rgba(243, 220, 138, 0.5)); }
+  50% { transform: scale(1.11); filter: drop-shadow(0 0 45px rgba(243, 220, 138, 0.95)); }
+}
+/* Chớp sáng toàn màn hình lúc ra số. */
+.lucky-flash {
+  background: radial-gradient(circle at 50% 50%, #fffbe8, rgba(243, 220, 138, 0.8) 40%, transparent 75%);
+  animation: lucky-flash 0.9s ease-out both;
+}
+@keyframes lucky-flash {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+.lucky-congrats {
+  background: linear-gradient(90deg, #9c7a1c, #f3dc8a, #fffbe8, #f3dc8a, #9c7a1c);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lucky-congrats-in 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both, lucky-text-sweep 3s linear infinite;
+}
+@keyframes lucky-text-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@keyframes lucky-congrats-in {
+  from { opacity: 0; transform: translateY(30px) scale(0.6); letter-spacing: 0.6em; }
+}
+/* Nút QUAY: vàng kim, vòng sáng lan ra khi chờ. */
+.lucky-button {
+  background: linear-gradient(180deg, #fff1b8 0%, #f3dc8a 25%, #d4af37 60%, #9c7a1c 100%);
+  color: #3b0907;
+  box-shadow: 0 10px 40px rgba(212, 175, 55, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.7), inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+}
+.lucky-button:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+}
+.lucky-button:disabled {
+  filter: grayscale(0.6) brightness(0.7);
+}
+.lucky-button-ring {
+  animation: lucky-ring 2s ease-out infinite;
+}
+@keyframes lucky-ring {
+  0% { box-shadow: 0 0 0 0 rgba(243, 220, 138, 0.6); }
+  100% { box-shadow: 0 0 0 28px rgba(243, 220, 138, 0); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .lucky-button:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+.lucky-chip-new {
+  animation: lucky-chip-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes lucky-chip-in {
+  from { opacity: 0; transform: scale(0.3); }
+}
+
+/* Khung kết quả quay số trên trang chủ (LuckyHomeShowcase). */
+.lucky-home-glow {
+  background:
+    radial-gradient(60% 45% at 30% 55%, rgba(212, 175, 55, 0.16), transparent 70%),
+    radial-gradient(40% 35% at 80% 30%, rgba(180, 30, 30, 0.18), transparent 70%);
+}
+.lucky-title-gold {
+  background: linear-gradient(180deg, #fbefc0 0%, #f3dc8a 40%, #c99b2e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.35));
+}
+/* Bảng vàng kết quả quay số (trang chủ): viền vàng kép, mặt đỏ đậm, bảng có đầu cột cố định. */
+.lucky-board {
+  padding: 3px;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #f3dc8a, #9c7a1c 25%, #d4af37 50%, #7a5c10 75%, #f3dc8a);
+  box-shadow: 0 0 50px rgba(212, 175, 55, 0.18), 0 25px 60px rgba(0, 0, 0, 0.5);
+}
+.lucky-board-inner {
+  border-radius: calc(1rem - 3px);
+  background:
+    radial-gradient(70% 40% at 50% 0%, rgba(243, 220, 138, 0.12), transparent 70%),
+    linear-gradient(180deg, #2a0705, #3b0907 40%, #1c0504);
+  box-shadow: inset 0 0 0 6px #2a0705, inset 0 0 0 7px rgba(212, 175, 55, 0.45);
+}
+.lucky-table-wrap {
+  /* Gọn 1 màn hình: trừ thanh menu, tiêu đề bảng, dòng tóm tắt, chữ "cuộn xuống". */
+  max-height: calc(100svh - 23.5rem);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.55) transparent;
+}
+@media (min-width: 640px) {
+  .lucky-table-wrap { max-height: calc(100svh - 25.5rem); }
+}
+.lucky-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.55rem 0.5rem;
+  background: #2a0705;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.55);
+  color: rgba(243, 220, 138, 0.85);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.lucky-table td {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.16);
+  vertical-align: middle;
+}
+.lucky-table tbody tr:nth-child(even) td {
+  background: rgba(212, 175, 55, 0.045);
+}
+.lucky-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+@media (min-width: 640px) {
+  .lucky-table th { padding: 0.7rem 1rem; font-size: 0.8rem; }
+  .lucky-table td { padding: 0.8rem 1rem; }
+}
+
 /* Trang trí Giáng Sinh (.motion-keep) vẫn chạy như tuyết rơi — theo yêu cầu người dùng. */
 @media (prefers-reduced-motion: reduce) {
   *:not(.motion-keep, .motion-keep *),

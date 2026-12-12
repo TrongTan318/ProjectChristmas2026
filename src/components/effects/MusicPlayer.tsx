@@ -57,6 +57,11 @@ function canSetVolume(): boolean {
   return probe.volume === 0.5;
 }
 
+/** Trang không phát nhạc nền: quản trị, và quay số (có nhạc hồi hộp / chúc mừng riêng). */
+function isSilentPath(path: string): boolean {
+  return path.startsWith('/admin') || path.startsWith('/quay-so');
+}
+
 function shuffle<T>(items: T[]): T[] {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
@@ -69,14 +74,15 @@ function shuffle<T>(items: T[]): T[] {
 /**
  * Nhạc nền phát ngẫu nhiên, nối bài liên tục. Nằm ở root layout nên không bị
  * ngắt khi chuyển trang. Trình duyệt chặn tự phát → nếu bị chặn thì phát ở lần
- * chạm/bấm/gõ phím đầu tiên. Ẩn và dừng ở trang quản trị.
+ * chạm/bấm/gõ phím đầu tiên. Ẩn và dừng ở trang quản trị và trang quay số.
  *
  * iOS chỉ cho phát khi play() được gọi ngay trong sự kiện của người dùng, nên
  * mọi chỗ đổi bài đều gán src + play() trực tiếp, không qua state/effect.
  */
 export function MusicPlayer({ tracks }: { tracks: Track[] }) {
   const pathname = usePathname();
-  const hidden = pathname.startsWith('/admin');
+  // Ẩn và dừng ở trang quản trị và trang quay số (trang quay số có nhạc hồi hộp / chúc mừng riêng).
+  const hidden = isSilentPath(pathname);
   const audioRef = useRef<HTMLAudioElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const queueRef = useRef<Track[]>([]);
@@ -128,7 +134,7 @@ export function MusicPlayer({ tracks }: { tracks: Track[] }) {
     const unlock = (e?: Event) => {
       // Chạm vào nút nhạc: để nút tự xử lý.
       if (e?.target instanceof Node && controlsRef.current?.contains(e.target)) return;
-      if (!readPreference() || location.pathname.startsWith('/admin')) return cleanup();
+      if (!readPreference() || isSilentPath(location.pathname)) return cleanup();
       // Đang xem video: không bật nhạc chen vào (hết video, nhạc tự phát lại).
       if (mediaRef.current.size > 0) return;
       audio.play().then(cleanup, () => {});
@@ -156,7 +162,7 @@ export function MusicPlayer({ tracks }: { tracks: Track[] }) {
         if (resumeOnReturn) audio.pause();
         return;
       }
-      if (!resumeOnReturn || !readPreference() || location.pathname.startsWith('/admin')) return;
+      if (!resumeOnReturn || !readPreference() || isSilentPath(location.pathname)) return;
       resumeOnReturn = false;
       if (mediaRef.current.size > 0) {
         resumeAfterMediaRef.current = true; // video vẫn đang mở: chờ hết video rồi mới phát
@@ -189,7 +195,7 @@ export function MusicPlayer({ tracks }: { tracks: Track[] }) {
       } else if (wasActive && active.size === 0) {
         const resume = resumeAfterMediaRef.current;
         resumeAfterMediaRef.current = false;
-        if (resume && readPreference() && !location.pathname.startsWith('/admin')) void audio.play().catch(() => {});
+        if (resume && readPreference() && !isSilentPath(location.pathname)) void audio.play().catch(() => {});
       }
     };
     window.addEventListener(MEDIA_EVENT, onMedia);
