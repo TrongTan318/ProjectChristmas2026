@@ -149,28 +149,37 @@ export default async function LuckyDrawAdminPage() {
         </div>
       </Card>
 
-      <Card title="Hiển thị trên trang Kết quả">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-zinc-700">
-            {settings.showOnResults ? (
-              <>
-                <Badge tone="green">Đang hiện</Badge> Khách thấy mục &quot;Kết quả quay số may mắn&quot; ở{' '}
-                <a href="/ket-qua" target="_blank" rel="noopener" className="text-blue-700 hover:underline">/ket-qua ↗</a>
-                {' '}(số trúng, tên giải, chủ nhân, đã nhận hay chưa).
-              </>
-            ) : (
-              <>
-                <Badge tone="zinc">Đang ẩn</Badge> Khách chưa thấy kết quả quay số trên trang Kết quả.
-              </>
-            )}
-          </p>
-          <ActionForm action={setLuckyResultsVisible}>
-            <input type="hidden" name="show" value={settings.showOnResults ? '0' : '1'} />
-            <SubmitButton variant={settings.showOnResults ? 'secondary' : 'primary'}>
-              {settings.showOnResults ? 'Ẩn khỏi trang Kết quả' : 'Hiện trên trang Kết quả'}
-            </SubmitButton>
-          </ActionForm>
-        </div>
+      <Card title="Hiển thị kết quả cho khách">
+        <p className="mb-3 text-sm text-zinc-600">
+          Hiện số trúng, tên giải, chủ nhân và trạng thái nhận giải (không gồm lượt quay thử). Bật / tắt riêng từng nơi.
+        </p>
+        <ul className="divide-y divide-zinc-100">
+          {(
+            [
+              { place: 'home', label: 'Trang chủ', href: '/', on: settings.showOnHome, note: 'Khung "Chúc mừng các số may mắn" ngay sau phần Giới thiệu; chưa quay số nào thì tự ẩn.' },
+              { place: 'results', label: 'Trang Kết quả', href: '/ket-qua', on: settings.showOnResults, note: 'Mục "Kết quả quay số may mắn" dưới bảng xếp hạng.' },
+            ] as const
+          ).map((p) => (
+            <li key={p.place} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="text-sm text-zinc-700">
+                <p className="font-medium">
+                  {p.on ? <Badge tone="green">Đang hiện</Badge> : <Badge tone="zinc">Đang ẩn</Badge>}{' '}
+                  <a href={p.href} target="_blank" rel="noopener" className="text-blue-700 hover:underline">
+                    {p.label} ↗
+                  </a>
+                </p>
+                <p className="mt-0.5 text-zinc-500">{p.note}</p>
+              </div>
+              <ActionForm action={setLuckyResultsVisible}>
+                <input type="hidden" name="place" value={p.place} />
+                <input type="hidden" name="show" value={p.on ? '0' : '1'} />
+                <SubmitButton variant={p.on ? 'secondary' : 'primary'}>
+                  {p.on ? `Ẩn khỏi ${p.label}` : `Hiện trên ${p.label}`}
+                </SubmitButton>
+              </ActionForm>
+            </li>
+          ))}
+        </ul>
       </Card>
 
       <Card title={`Các số đã trúng (${realCount}${testCount ? ` + ${testCount} quay thử` : ''})`}>

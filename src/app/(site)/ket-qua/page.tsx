@@ -13,7 +13,7 @@ export default async function ResultsPage() {
   const [settings, results, lucky] = await Promise.all([
     getSiteSettings(contest.id),
     getResults(contest.id),
-    getPublicLuckyResults(contest.id),
+    getPublicLuckyResults(contest.id, 'results'),
   ]);
 
   return (

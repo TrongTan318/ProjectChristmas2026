@@ -36,6 +36,8 @@ export const luckyDrawSettingsSchema = z.object({
   fireworks: z.boolean().default(true),
   /** Hiện mục "Kết quả quay số may mắn" trên trang /ket-qua (mặc định tắt: BTC chủ động công bố). */
   showOnResults: z.boolean().default(false),
+  /** Hiện khung kết quả quay số trên trang chủ (mặc định tắt). */
+  showOnHome: z.boolean().default(false),
   /** Chế độ quay thử: lượt quay được đánh dấu thử, tắt chế độ thì xóa hết (setLuckyTestMode). */
   testMode: z.boolean().default(false),
   suspenseKey: soundKey.default(''),
@@ -44,6 +46,9 @@ export const luckyDrawSettingsSchema = z.object({
 
 export type LuckyDrawSettings = z.infer<typeof luckyDrawSettingsSchema>;
 export type LuckySoundKind = 'suspense' | 'celebrate';
+/** Nơi hiện kết quả quay số công khai, mỗi nơi bật/tắt riêng. */
+export type LuckyResultsPlace = 'home' | 'results';
+export const LUCKY_RESULTS_PLACES = ['home', 'results'] as const;
 
 /** Cài đặt gửi xuống trình duyệt (đường dẫn nhạc thay cho khóa lưu trữ). */
 export interface PublicLuckySettings {
@@ -328,6 +333,8 @@ export interface LuckyResultItem {
   prizeName: string | null;
   winnerName: string | null;
   claimed: boolean;
+  /** Thời điểm quay (ISO). */
+  at: string;
 }
 
 export interface LuckyResults {
@@ -339,15 +346,16 @@ export interface LuckyResults {
  * Kết quả quay số công khai cho /ket-qua; tắt hiển thị thì không trả dữ liệu. Thứ tự quay #1 → mới nhất.
  * Không bao giờ có lượt quay thử.
  */
-export async function getPublicLuckyResults(contestId: string): Promise<LuckyResults> {
-  return cached(`r:luckyresults:${contestId}`, 5_000, async () => {
+export async function getPublicLuckyResults(contestId: string, place: LuckyResultsPlace): Promise<LuckyResults> {
+  return cached(`r:luckyresults:${contestId}:${place}`, 5_000, async () => {
     const settings = await getLuckyDrawSettings(contestId);
-    if (!settings.showOnResults) return { visible: false, items: [] };
+    const on = place === 'home' ? settings.showOnHome : settings.showOnResults;
+    if (!on) return { visible: false, items: [] };
     const [rows, max] = await Promise.all([
       prisma.luckyDraw.findMany({
         where: { contestId, isTest: false },
         orderBy: { createdAt: 'asc' },
-        select: { id: true, serial: true, prizeName: true, winnerName: true, claimedAt: true },
+        select: { id: true, serial: true, prizeName: true, winnerName: true, claimedAt: true, createdAt: true },
       }),
       prisma.voteToken.aggregate({ where: { contestId, deletedAt: null }, _max: { serial: true } }),
     ]);
@@ -361,6 +369,7 @@ export async function getPublicLuckyResults(contestId: string): Promise<LuckyRes
         prizeName: r.prizeName,
         winnerName: r.winnerName,
         claimed: r.claimedAt !== null,
+        at: r.createdAt.toISOString(),
       })),
     };
   });
