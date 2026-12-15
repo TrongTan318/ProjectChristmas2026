@@ -36,6 +36,11 @@ const nextConfig = {
         ],
       },
       {
+        // Trang quét phiếu giấy cần camera (chỉ trang này; header sau ghi đè header chung ở trên).
+        source: '/admin/quet-phieu',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' }],
+      },
+      {
         // Token gốc nằm trong URL: không cho rò qua Referer, không cache.
         source: '/v/:token*',
         headers: [
