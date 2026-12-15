@@ -12,6 +12,7 @@ const ITEMS = [
   { href: '/admin/personal-items', label: 'Vật phẩm cá nhân', icon: '🎁' },
   { href: '/admin/tokens', label: 'Phiếu QR', icon: '▦' },
   { href: '/admin/votes', label: 'Phiếu bầu', icon: '✓' },
+  { href: '/admin/quet-phieu', label: 'Quét phiếu giấy', icon: '📷' },
   { href: '/admin/lucky-draw', label: 'Quay số', icon: '🎰' },
   { href: '/admin/banners', label: 'Banner', icon: '▭' },
   { href: '/admin/news', label: 'Tin tức', icon: '✎' },
