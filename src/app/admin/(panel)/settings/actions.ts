@@ -10,6 +10,8 @@ import { requireAdmin, requireSuperAdminWithPassword } from '@/server/auth';
 import { invalidatePublic } from '@/server/cache';
 import { requireActiveContest, SITE_SETTINGS_KEY, siteSettingsSchema } from '@/server/contest';
 import { prisma } from '@/server/db';
+import { GREETING_MODES, resolveGreetingWindow, type GreetingMode } from '@/domain/greeting';
+import { getGreetingSettings, GREETING_SETTINGS_KEY, saveGreetingSettings } from '@/server/greeting';
 
 function done() {
   invalidatePublic();
@@ -99,5 +101,28 @@ export async function updateSiteSettings(_prev: ActionState, form: FormData) {
     await audit({ userId: user.id, action: 'settings.update', entityType: 'Setting', entityId: SITE_SETTINGS_KEY, after: value });
     done();
     return 'Đã lưu cài đặt website.';
+  });
+}
+
+/** Màn chào Giáng Sinh (lời chúc): Tự động theo giờ / Bật ngay / Tắt + khung giờ (giờ VN). */
+export async function updateGreeting(_prev: ActionState, form: FormData) {
+  return runAction(async () => {
+    const user = await requireAdmin();
+    const contest = await requireActiveContest();
+    const mode = str(form, 'mode');
+    if (!GREETING_MODES.includes(mode as GreetingMode)) throw new UserError('Chọn chế độ hiển thị');
+    const rawStart = str(form, 'startAt');
+    const rawEnd = str(form, 'endAt');
+    const startAt = fromLocalInput(rawStart);
+    const endAt = fromLocalInput(rawEnd);
+    if ((rawStart && !startAt) || (rawEnd && !endAt)) throw new UserError('Thời gian không hợp lệ');
+    const range = resolveGreetingWindow({ mode: 'auto', startAt, endAt }, contest.year);
+    if (range.endAt <= range.startAt) throw new UserError('Giờ tắt phải sau giờ bật');
+    const before = await getGreetingSettings(contest.id);
+    const next = { mode: mode as GreetingMode, startAt: startAt?.toISOString() ?? '', endAt: endAt?.toISOString() ?? '' };
+    await saveGreetingSettings(contest.id, next);
+    await audit({ userId: user.id, action: 'greeting.update', entityType: 'Setting', entityId: GREETING_SETTINGS_KEY, before, after: next });
+    done();
+    return 'Đã lưu cài đặt màn chào Giáng Sinh.';
   });
 }
