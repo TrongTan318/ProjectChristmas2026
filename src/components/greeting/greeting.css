@@ -1,0 +1,128 @@
+/* Màn chào Giáng Sinh (thiệp kính màu). Mọi selector nằm trong .xg để không ảnh hưởng phần còn lại của website.
+   Chuyển từ bản thử đã được duyệt: cảnh đêm tuyết + hang đá nét vàng (canvas), thiệp kính màu phủ tuyết rồi phủi xuống. */
+.xg {
+  --night: #07121b;
+  --gold: #e8c56a;
+  --ivory: #fbf3e1;
+  --ink: #1d2b28;
+  --xg-sans: var(--font-sans-family), 'Be Vietnam Pro', system-ui, sans-serif;
+  --xg-serif: var(--font-serif-family), 'Playfair Display', serif;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  color-scheme: dark;
+  background: radial-gradient(120% 80% at 50% 32%, #15463f 0%, #0c2630 42%, #07121b 78%);
+  color: var(--ivory);
+  font: 16px/1.55 var(--xg-sans);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+}
+.xg.on { opacity: 1; }
+.xg *, .xg *::before, .xg *::after { box-sizing: border-box; min-width: 0; }
+.xg .xg-cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.xg .hit { position: fixed; background: none; border: 0; padding: 0; cursor: pointer; z-index: 2; border-radius: 24px; }
+.xg .hit:focus-visible, .xg .enter:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.xg .bubble { position: fixed; z-index: 3; max-width: 230px; padding: 10px 14px 11px; border-radius: 16px; background: var(--ivory); color: var(--ink); font: 500 15px/1.4 var(--xg-sans); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); opacity: 0; transform: translateY(8px) scale(0.96); transform-origin: 18px 100%; transition: opacity 0.45s, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none; cursor: pointer; border: 0; text-align: left; }
+.xg .bubble::after { content: ''; position: absolute; left: 18px; bottom: -7px; width: 14px; height: 14px; background: var(--ivory); transform: rotate(45deg); border-radius: 2px; }
+.xg .bubble b { color: #b5862b; }
+.xg .bubble.show { opacity: 1; transform: none; pointer-events: auto; animation: xg-nudge 3.2s 1s ease-in-out infinite; }
+@keyframes xg-nudge { 0%, 86%, 100% { transform: none; } 91% { transform: translateY(-4px); } }
+
+/* nút vào trang web: đặt trên nền tuyết ở đáy màn hình */
+.xg .enter { position: fixed; z-index: 4; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 48px; padding: 0 26px; border-radius: 999px; border: 1px solid rgba(233, 199, 122, 0.75); background: rgba(12, 36, 34, 0.88); color: #fbf3e1; font: 600 16px/1 var(--xg-sans); white-space: nowrap; cursor: pointer; box-shadow: 0 8px 24px rgba(4, 10, 16, 0.35); transition: background-color 0.2s, transform 0.15s; }
+.xg .enter:active { transform: translateX(-50%) translateY(1px) scale(0.98); }
+
+.xg .modal { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; --bu: 52px; padding: calc(16px + var(--bu)) 16px 16px; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+.xg .modal.open { opacity: 1; pointer-events: auto; }
+.xg .modal::before { content: ''; position: absolute; inset: 0; background: rgba(4, 10, 16, 0.55); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+@media (max-width: 520px) { .xg .modal { --bu: 44px; } }
+.xg .modal:has(.card.compact) { --bu: 36px; }
+.xg .modal:has(.card.tight) { --bu: 24px; padding: calc(6px + var(--bu)) 6px 6px; }
+
+/* THIỆP KÍNH MÀU */
+.xg .gift { position: relative; z-index: 1; width: min(var(--cw, 460px), 100%); --bs: 1.2; --ew: 88px; --ex: 44px; --et: 4px; transform: translateY(14px) scale(0.96); transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.xg .modal.open .gift { transform: none; }
+@media (max-width: 520px) { .xg .gift { --bs: 1; } }
+.xg .gift:has(.card.compact) { --bs: 0.85; }
+.xg .gift:has(.card.tight) { --bs: 0.56; }
+.xg .card { position: relative; z-index: 1; max-height: calc(100svh - 32px - var(--bu)); overflow: auto; padding: calc(44px * var(--bs) + 20px) 28px 22px; border-radius: 16px; color: #f1e8d4; border: 1px solid #b98d35; background: radial-gradient(70% 45% at 0% 100%, rgba(47, 143, 134, 0.22), transparent 70%), radial-gradient(70% 45% at 100% 100%, rgba(217, 164, 65, 0.14), transparent 70%), radial-gradient(130% 80% at 50% 0%, #1b4a43 0%, #0f2b29 55%, #0a1c1b 100%); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 70px rgba(233, 199, 122, 0.18); --fs: 17px; --lh: 1.65; scrollbar-color: #b98d35 transparent; }
+.xg .card::before { content: ''; position: absolute; inset: 8px; border: 3px double rgba(233, 199, 122, 0.55); border-radius: 10px; pointer-events: none; }
+.xg .card h2 { margin: 0 0 6px; padding: 0 36px; text-align: center; font: italic 600 32px/1.12 var(--xg-serif); color: #e9c77a; background: linear-gradient(100deg, #b8862e 0%, #e9c77a 38%, #fff4cf 50%, #e9c77a 62%, #b8862e 100%) 0 0/260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-wrap: balance; }
+.xg .gift.shine .card h2 { animation: xg-foil 6s ease-in-out infinite; }
+@keyframes xg-foil { 0% { background-position: 100% 0; } 30%, 100% { background-position: 0 0; } }
+.xg .intro { margin: 0 0 16px; text-align: center; font-size: 15px; color: #cdbf9d; text-wrap: balance; }
+.xg .wish { margin: 0; text-align: center; font-size: var(--fs); line-height: var(--lh); text-wrap: pretty; }
+.xg .orn { height: 20px; margin: 16px 0 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20'%3E%3Cg fill='none' stroke='%23e2bd62' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M90 10C80 3 70 17 58 10S38 3 26 10C20 13.5 15 9 19 6.5C22 4.8 25 7 23.5 9'/%3E%3Cpath d='M110 10C120 3 130 17 142 10S162 3 174 10C180 13.5 185 9 181 6.5C178 4.8 175 7 176.5 9'/%3E%3C/g%3E%3Cpath d='M100 1.5L102.8 7.2L108.5 10L102.8 12.8L100 18.5L97.2 12.8L91.5 10L97.2 7.2Z' fill='%232f8f86' stroke='%23e2bd62' stroke-width='.8'/%3E%3Ccircle cx='85' cy='10' r='1.3' fill='%23e2bd62'/%3E%3Ccircle cx='115' cy='10' r='1.3' fill='%23e2bd62'/%3E%3C/svg%3E") center/200px 20px no-repeat; }
+.xg .verse { margin: 0; text-align: center; text-wrap: pretty; font: italic 500 var(--fs) / calc(var(--lh) - 0.05) var(--xg-serif); color: #ecc97c; }
+.xg .ref { margin: 6px 0 0; text-align: center; font-size: 14px; font-weight: 600; color: #8fd3c7; }
+.xg .acts { position: sticky; bottom: -22px; display: flex; justify-content: center; margin: 18px -28px -22px; padding: 14px 28px 20px; }
+.xg .card.scrolls .acts { background: linear-gradient(180deg, rgba(10, 28, 27, 0), #0b1f1e 40%); }
+.xg .more { min-height: 46px; padding: 0 24px; border-radius: 999px; border: 1px solid #f6dfa0; background: linear-gradient(180deg, #ecc56c, #b98a2f); color: #1d1407; font: 600 15px var(--xg-sans); cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); transition: transform 0.15s, filter 0.2s; }
+.xg .more:active { transform: translateY(1px) scale(0.98); }
+.xg .x { position: absolute; top: 16px; right: 16px; z-index: 4; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid rgba(233, 199, 122, 0.45); background: rgba(12, 36, 34, 0.55); color: #f1e8d4; font-size: 18px; line-height: 1; cursor: pointer; }
+.xg .card button:focus-visible, .xg .x:focus-visible { outline: 2px solid #f6dfa0; outline-offset: 2px; }
+.xg .gift.wrapped .x { visibility: hidden; }
+@media (max-width: 520px) {
+  .xg .card { padding: calc(44px * var(--bs) + 20px) 18px 18px; }
+  .xg .card h2 { font-size: 27px; }
+  .xg .intro { margin-bottom: 10px; font-size: 14px; }
+  .xg .orn { margin: 12px 0 8px; }
+  .xg .acts { bottom: -18px; margin: 14px -18px -18px; padding: 12px 18px 16px; }
+  .xg .x { right: 12px; }
+}
+.xg .card.compact h2 { margin-bottom: 10px; font-size: 24px; }
+.xg .card.compact .intro { display: none; }
+.xg .card.compact .orn { margin: 10px 0 8px; }
+.xg .card.compact .acts { margin-top: 10px; padding-top: 10px; }
+.xg .card.tight { padding: calc(44px * var(--bs) + 12px) 14px 12px; }
+.xg .card.tight h2 { margin-bottom: 6px; padding: 0 40px; font-size: 22px; }
+.xg .card.tight .orn { height: 16px; margin: 8px 0 6px; background-size: 160px 16px; }
+.xg .card.tight .ref { margin-top: 2px; }
+.xg .card.tight .acts { bottom: -12px; margin: 8px -14px -12px; padding: 8px 14px 10px; }
+.xg .gift:has(.card.tight) .x { top: 12px; right: 12px; width: 36px; height: 36px; }
+
+/* cửa sổ hoa hồng trên mép thiệp: tâm (--ex,--ex) đặt ở độ cao --et của mép trên */
+.xg .embpos { position: absolute; left: 50%; top: var(--et); z-index: 4; width: var(--ew); height: var(--ew); margin: calc(var(--ex) * -1) 0 0 calc(var(--ex) * -1); transform: scale(var(--bs)); transform-origin: var(--ex) var(--ex); pointer-events: none; }
+.xg .embfly { position: relative; width: 100%; height: 100%; will-change: transform; }
+.xg .emb-rose { display: block; position: relative; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 12px rgba(233, 199, 122, 0.45)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); }
+.xg .emb-rose .ctr { transform-box: fill-box; transform-origin: center; animation: xg-ctr 2.6s ease-in-out infinite; }
+@keyframes xg-ctr { 0%, 100% { transform: scale(0.85); opacity: 0.8; } 50% { transform: scale(1.2) rotate(22deg); opacity: 1; } }
+.xg .rays { position: absolute; left: 50%; top: 50%; width: 230%; height: 230%; margin: -115% 0 0 -115%; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(rgba(255, 231, 160, 0) 0deg 9deg, rgba(255, 231, 160, 0.8) 11deg 13deg, rgba(255, 231, 160, 0) 15deg 30deg); -webkit-mask: radial-gradient(closest-side, #000 25%, transparent); mask: radial-gradient(closest-side, #000 25%, transparent); }
+.xg .art { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+/* tuyết phủ thiệp: canvas trùm cả màn hình để tuyết phủi ra rơi được xuống tận đất */
+.xg .dust { position: absolute; z-index: 3; pointer-events: none; max-width: none; }
+/* sao nhũ lấp lánh quanh thiệp */
+.xg .g1 { left: -7px; top: -7px; --s: 16px; --d: 2.8s; --dl: 0s; }
+.xg .g2 { right: -6px; top: -6px; --s: 13px; --d: 3.4s; --dl: 0.9s; }
+.xg .g3 { left: -5px; bottom: -5px; --s: 12px; --d: 3.1s; --dl: 1.6s; }
+.xg .g4 { right: -7px; bottom: -7px; --s: 15px; --d: 2.6s; --dl: 0.4s; }
+.xg .g5 { left: 24%; top: -5px; --s: 10px; --d: 3.6s; --dl: 1.2s; }
+.xg .g6 { left: 74%; top: -5px; --s: 11px; --d: 2.9s; --dl: 2s; }
+.xg .g7 { left: -6px; top: 36%; --s: 11px; --d: 3.3s; --dl: 0.6s; }
+.xg .g8 { right: -6px; top: 58%; --s: 12px; --d: 2.7s; --dl: 1.9s; }
+.xg .g9 { left: -5px; top: 72%; --s: 9px; --d: 3.8s; --dl: 2.4s; }
+.xg .g10 { right: -5px; top: 22%; --s: 9px; --d: 3.5s; --dl: 1.4s; }
+.xg .g11 { left: 34%; bottom: -6px; --s: 10px; --d: 3.2s; --dl: 0.2s; }
+.xg .g12 { left: 64%; bottom: -5px; --s: 12px; --d: 2.9s; --dl: 2.7s; }
+.xg .g13 { left: calc(50% - 50px * var(--bs) - 6px); top: calc(-30px * var(--bs)); --s: 11px; --d: 2.4s; --dl: 0.8s; }
+.xg .g14 { left: calc(50% + 40px * var(--bs)); top: calc(-38px * var(--bs)); --s: 13px; --d: 3s; --dl: 1.7s; }
+.xg .glint { position: absolute; z-index: 4; width: calc(var(--s) + 4px); height: calc(var(--s) + 4px); pointer-events: none; filter: drop-shadow(0 0 4px rgba(255, 226, 150, 0.95)); }
+.xg .glint i, .xg .spark { display: block; width: 100%; height: 100%; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); background: linear-gradient(135deg, #fffdf2, #f1cf73); }
+.xg .glint i { opacity: 0.3; animation: xg-twinkle var(--d) ease-in-out var(--dl) infinite; }
+@keyframes xg-twinkle { 0%, 100% { opacity: 0.3; transform: scale(0.45) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+.xg .spark { position: absolute; z-index: 5; width: 10px; height: 10px; margin: -5px 0 0 -5px; pointer-events: none; }
+.xg .meas { position: absolute; width: 0; height: 0; overflow: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .xg .more:hover { filter: brightness(1.12); }
+  .xg .x:hover { background: rgba(255, 255, 255, 0.16); }
+  .xg .enter:hover { background: rgba(20, 58, 54, 0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xg { transition: none; }
+  .xg .bubble.show { animation: none; }
+  .xg .glint i, .xg .emb-rose .ctr { animation: none; opacity: 0.85; }
+  .xg .gift.shine .card h2 { animation: none; }
+}

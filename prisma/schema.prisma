@@ -41,6 +41,12 @@ enum VoteStatus {
   INVALIDATED
 }
 
+/// Nguồn lượt bầu: người bầu tự quét/nhập mã (ONLINE) hoặc admin quét phiếu giấy bỏ thùng (PAPER).
+enum VoteSource {
+  ONLINE
+  PAPER
+}
+
 model Role {
   id        Int       @id @default(autoincrement())
   code      RoleCode  @unique
@@ -76,7 +82,8 @@ model User {
   team             Team?        @relation(fields: [teamId], references: [id])
   auditLogs        AuditLog[]
   tokenBatches     TokenBatch[]
-  invalidatedVotes Vote[]
+  invalidatedVotes Vote[]       @relation("VoteInvalidatedBy")
+  recordedVotes    Vote[]       @relation("VoteRecordedBy")
   luckyDraws       LuckyDraw[]
 
   @@index([roleId])
@@ -354,6 +361,13 @@ model Vote {
   invalidReason   String?    @map("invalid_reason")
   invalidatedAt   DateTime?  @map("invalidated_at")
   invalidatedById String?    @map("invalidated_by_id")
+  source          VoteSource @default(ONLINE)
+  /// Admin đã quét phiếu giấy (source = PAPER).
+  recordedById    String?    @map("recorded_by_id")
+  /// Phiếu giấy được quét khi mã đã bầu online: lớp + thời điểm của lượt bầu online cũ
+  /// (để xuất Excel và khôi phục khi xóa phiếu giấy). Sản phẩm chỉ xóa mềm nên không cần FK.
+  replacedOnlineProductId String?   @map("replaced_online_product_id")
+  replacedOnlineAt        DateTime? @map("replaced_online_at")
   ipHash          String?    @map("ip_hash")
   userAgent       String?    @map("user_agent")
   createdAt       DateTime   @default(now()) @map("created_at")
@@ -364,11 +378,13 @@ model Vote {
   token         VoteToken @relation(fields: [tokenId], references: [id])
   product       Product   @relation(fields: [productId], references: [id])
   zone          Zone?     @relation(fields: [zoneId], references: [id])
-  invalidatedBy User?     @relation(fields: [invalidatedById], references: [id])
+  invalidatedBy User?     @relation("VoteInvalidatedBy", fields: [invalidatedById], references: [id])
+  recordedBy    User?     @relation("VoteRecordedBy", fields: [recordedById], references: [id])
 
   @@index([contestId, status, productId])
   @@index([contestId, createdAt])
   @@index([ipHash])
+  @@index([recordedById, createdAt])
   @@map("votes")
 }
 
