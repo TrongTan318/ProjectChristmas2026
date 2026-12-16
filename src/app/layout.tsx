@@ -13,6 +13,7 @@ const sans = Be_Vietnam_Pro({
 
 const serif = Playfair_Display({
   subsets: ['latin', 'vietnamese'],
+  style: ['normal', 'italic'],
   variable: '--font-serif-family',
   display: 'swap',
 });

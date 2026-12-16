@@ -1,11 +1,13 @@
 import { ActionForm, SubmitButton } from '@/components/admin/ActionForm';
 import { ImageField } from '@/components/admin/ImageField';
 import { Card, Checkbox, Field, Input, PageHeader, Textarea } from '@/components/admin/ui';
+import { isGreetingActive, resolveGreetingWindow } from '@/domain/greeting';
 import { getVotingState } from '@/domain/voting';
-import { toLocalInput } from '@/lib/format';
+import { formatDateTime, toLocalInput } from '@/lib/format';
 import { isSuperAdmin, requireAdmin } from '@/server/auth';
 import { getSiteSettings, requireActiveContest } from '@/server/contest';
-import { setVotingStatus, updateContest, updateSiteSettings } from './actions';
+import { getGreetingSettings, greetingWindowInput } from '@/server/greeting';
+import { setVotingStatus, updateContest, updateGreeting, updateSiteSettings } from './actions';
 
 function PasswordConfirm() {
   return (
@@ -21,6 +23,10 @@ export default async function SettingsPage() {
   const contest = await requireActiveContest();
   const settings = await getSiteSettings(contest.id);
   const state = getVotingState(contest);
+  const greeting = await getGreetingSettings(contest.id);
+  const greetingInput = greetingWindowInput(greeting);
+  const greetingRange = resolveGreetingWindow(greetingInput, contest.year);
+  const greetingOn = isGreetingActive(greetingInput, contest.year, new Date());
 
   return (
     <div className="space-y-6">
@@ -75,6 +81,53 @@ export default async function SettingsPage() {
           </Card>
         </div>
       )}
+
+      <Card title="Màn chào Giáng Sinh (lời chúc)">
+        <div id="loi-chuc" className="scroll-mt-24 space-y-4">
+          <p className="text-sm text-zinc-700">
+            Khách mở website sẽ thấy cảnh đêm Giáng Sinh và thiệp lời chúc trước, bấm &quot;Vào trang web&quot; để vào trang.
+            Mỗi trình duyệt chỉ thấy 1 lần mỗi phiên; trang bình chọn (quét QR) không hiện.
+          </p>
+          <p className="text-sm">
+            Hiện tại:{' '}
+            <strong className={greetingOn ? 'text-emerald-700' : 'text-zinc-600'}>{greetingOn ? 'ĐANG HIỆN cho khách' : 'Chưa hiện'}</strong>
+            {greeting.mode === 'auto' && (
+              <span className="text-zinc-600">
+                {' '}— tự bật từ {formatDateTime(greetingRange.startAt)} đến {formatDateTime(greetingRange.endAt)}
+              </span>
+            )}
+          </p>
+          <ActionForm action={updateGreeting} className="space-y-4">
+            <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
+              <legend className="mb-1 text-sm font-medium text-zinc-800">Chế độ</legend>
+              {([
+                ['auto', 'Tự động theo giờ'],
+                ['on', 'Bật ngay'],
+                ['off', 'Tắt'],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="inline-flex items-center gap-2 text-sm text-zinc-800">
+                  <input type="radio" name="mode" value={value} defaultChecked={greeting.mode === value} className="h-4 w-4 accent-burgundy" />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Tự bật lúc (giờ VN)" hint="Để trống = 0h ngày 24/12">
+                <Input name="startAt" type="datetime-local" defaultValue={toLocalInput(greetingInput.startAt)} />
+              </Field>
+              <Field label="Tự tắt lúc (giờ VN)" hint="Để trống = 23:59 ngày 25/12">
+                <Input name="endAt" type="datetime-local" defaultValue={toLocalInput(greetingInput.endAt)} />
+              </Field>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <SubmitButton>Lưu màn chào</SubmitButton>
+              <a href="/admin/loi-chuc" target="_blank" rel="noopener" className="text-sm font-medium text-burgundy underline underline-offset-2">
+                Xem thử màn chào
+              </a>
+            </div>
+          </ActionForm>
+        </div>
+      </Card>
 
       <Card title="Nội dung website">
         <ActionForm action={updateSiteSettings} className="space-y-4">
