@@ -8,6 +8,13 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 
 const POLL_MS = 10_000;
 
+/** Bề rộng ô số: điện thoại 2 cột; máy tính 4 cột (3 cột khi số ô chia hết cho 3 mà không cho 4), hàng lẻ căn giữa. */
+function tileWidth(count: number): string {
+  const base = 'w-[calc(50%-0.375rem)]';
+  if (count % 3 === 0 && count % 4 !== 0) return `${base} sm:w-[calc(33.333%-0.5rem)]`;
+  return `${base} sm:w-[calc(25%-0.5625rem)]`;
+}
+
 /** Bảng xếp hạng công khai, tự làm mới mỗi 10 giây. */
 export function ResultsBoard({ initial, topN, compact }: { initial: Results; topN?: number; compact?: boolean }) {
   const [data, setData] = useState(initial);
@@ -35,15 +42,10 @@ export function ResultsBoard({ initial, topN, compact }: { initial: Results; top
 
   return (
     <div>
-      {!compact && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: 'Tổng số phiếu', value: data.totals.issued },
-            { label: 'Phiếu đã dùng', value: data.totals.used },
-            { label: 'Phiếu còn lại', value: data.totals.remaining },
-            { label: 'Phiếu hợp lệ', value: data.totals.validVotes },
-          ].map((s) => (
-            <div key={s.label} className="rounded-xl border border-gold/25 bg-ink-soft/80 p-4 text-center sm:p-6">
+      {!compact && data.stats.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-3">
+          {data.stats.map((s) => (
+            <div key={s.id} className={`${tileWidth(data.stats.length)} rounded-xl border border-gold/25 bg-ink-soft/80 p-4 text-center sm:p-6`}>
               <div className="font-serif text-3xl font-bold text-gold-light sm:text-4xl">{formatNumber(s.value)}</div>
               <div className="mt-1 text-sm text-ivory/70">{s.label}</div>
             </div>

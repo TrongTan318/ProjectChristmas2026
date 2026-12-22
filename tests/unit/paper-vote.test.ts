@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canEditOwnPaperVote, decidePaperScan, extractTokenFromQr, PAPER_EDIT_WINDOW_MS, type PaperScanState } from '@/domain/paper-vote';
+import { canEditOwnPaperVote, canUndoRevoke, decidePaperScan, decideRevokeScan, extractTokenFromQr, PAPER_EDIT_WINDOW_MS, type PaperScanState } from '@/domain/paper-vote';
 
 describe('decidePaperScan', () => {
   const vote = (source: 'ONLINE' | 'PAPER', productId: string, status: 'VALID' | 'INVALIDATED' = 'VALID') => ({ source, productId, status });
@@ -73,5 +73,39 @@ describe('canEditOwnPaperVote', () => {
   });
   it('thời điểm ghi ở tương lai (lệch giờ) thì không', () => {
     expect(canEditOwnPaperVote({ ...mine, createdAt: new Date(now.getTime() + 60_000) }, 'u1', now)).toBe(false);
+  });
+});
+
+describe('decideRevokeScan (chế độ Phiếu hủy)', () => {
+  const v = (status: 'VALID' | 'INVALIDATED') => ({ status, source: 'ONLINE' as const, productId: 'B' });
+  it('phiếu chưa dùng → vô hiệu', () => {
+    expect(decideRevokeScan({ tokenStatus: 'ACTIVE', vote: null })).toBe('revoke');
+    expect(decideRevokeScan({ tokenStatus: 'USED', vote: null })).toBe('revoke');
+  });
+  it('đã bầu (online hay giấy) → hủy luôn lượt bầu', () => {
+    expect(decideRevokeScan({ tokenStatus: 'USED', vote: v('VALID') })).toBe('revoke_and_void');
+    expect(decideRevokeScan({ tokenStatus: 'USED', vote: { ...v('VALID'), source: 'PAPER' } })).toBe('revoke_and_void');
+  });
+  it('lượt bầu đã hủy từ trước → chỉ vô hiệu phiếu', () => {
+    expect(decideRevokeScan({ tokenStatus: 'USED', vote: v('INVALIDATED') })).toBe('revoke_voided');
+  });
+  it('đã vô hiệu → không làm gì', () => {
+    expect(decideRevokeScan({ tokenStatus: 'REVOKED', vote: null })).toBe('already_revoked');
+  });
+});
+
+describe('canUndoRevoke', () => {
+  const now = new Date('2026-12-24T12:00:00Z');
+  const mine = { status: 'REVOKED' as const, revokedById: 'u1', revokedAt: new Date(now.getTime() - 10 * 60_000) };
+  it('người hủy tự gỡ trong 30 phút', () => {
+    expect(canUndoRevoke(mine, 'u1', now)).toBe(true);
+  });
+  it('quá 30 phút, người khác, hủy theo dải seri (không có người hủy) → không', () => {
+    expect(canUndoRevoke({ ...mine, revokedAt: new Date(now.getTime() - PAPER_EDIT_WINDOW_MS - 1) }, 'u1', now)).toBe(false);
+    expect(canUndoRevoke(mine, 'u2', now)).toBe(false);
+    expect(canUndoRevoke({ ...mine, revokedById: null }, 'u1', now)).toBe(false);
+  });
+  it('phiếu không ở trạng thái vô hiệu → không', () => {
+    expect(canUndoRevoke({ ...mine, status: 'USED' }, 'u1', now)).toBe(false);
   });
 });

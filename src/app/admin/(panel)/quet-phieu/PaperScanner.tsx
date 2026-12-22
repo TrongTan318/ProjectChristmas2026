@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, btn, Card } from '@/components/admin/ui';
 import { centerCrop, clampZoom, decodeSize, DIGITAL_ZOOM, nextCameraId, pinchZoom, zoomRange, type ZoomRange } from '@/lib/camera-zoom';
 import { formatDateTime } from '@/lib/format';
+import type { RevokedTicket, RevokeScanResult } from '@/server/services/paper-revoke';
 import type { PaperScanResult, ScannedVote } from '@/server/services/paper-votes';
-import { deletePaperVote, movePaperVote, scanPaperVote } from './actions';
+import { deletePaperVote, movePaperVote, scanPaperVote, scanRevokeTicket, startRevokeMode, undoRevokeTicket } from './actions';
 import { CameraHelp } from './CameraHelp';
 
 interface Target {
@@ -16,6 +17,8 @@ interface Target {
 }
 
 const STORAGE_KEY = 'paperScan.productId';
+/** Lựa chọn "Phiếu hủy" trong ô chọn lớp (chỉ Super Admin) — không bao giờ lưu vào máy. */
+const REVOKE_ID = '__revoke__';
 /** Camera đã chọn trên máy này (sau / trước, hoặc webcam cụ thể trên laptop). */
 const CAMERA_KEY = 'paperScan.camera';
 
@@ -47,10 +50,20 @@ type DetectorCtor = {
 };
 
 type Feedback =
-  | { tone: 'ok' | 'replace' | 'info' | 'warn' | 'error'; title: string; detail?: string; vote?: ScannedVote }
+  | { tone: 'ok' | 'replace' | 'revoke' | 'info' | 'warn' | 'error'; title: string; detail?: string; vote?: ScannedVote }
   | null;
 
-export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[]; recent: ScannedVote[]; superAdmin: boolean }) {
+export function PaperScanner({
+  targets,
+  recent,
+  revoked,
+  superAdmin,
+}: {
+  targets: Target[];
+  recent: ScannedVote[];
+  revoked: RevokedTicket[];
+  superAdmin: boolean;
+}) {
   const router = useRouter();
   const [productId, setProductId] = useState('');
   const [cameraOn, setCameraOn] = useState(false);
@@ -85,32 +98,51 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
   const sessionRef = useRef(0);
   const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
 
-  // Nhớ lớp đang chọn trên máy này (quét nhiều đợt không phải chọn lại).
+  // Chế độ "Phiếu hủy": vé hủy do server cấp sau khi Super Admin nhập mật khẩu (30 phút, chỉ giữ trong trang).
+  const [revokeGrant, setRevokeGrant] = useState<{ grant: string; expiresAt: string; reason: string } | null>(null);
+  const grantRef = useRef(revokeGrant);
+  grantRef.current = revokeGrant;
+  const [clock, setClock] = useState(() => Date.now());
+  const revokeMode = productId === REVOKE_ID;
+  const revokeLeftMs = revokeGrant ? new Date(revokeGrant.expiresAt).getTime() - clock : 0;
+  useEffect(() => {
+    if (!revokeGrant) return;
+    const id = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [revokeGrant]);
+  useEffect(() => {
+    if (revokeGrant && revokeLeftMs <= 0) {
+      setRevokeGrant(null);
+      setFeedback({ tone: 'warn', title: 'Chế độ hủy phiếu đã hết 30 phút', detail: 'Nhập lại mật khẩu nếu cần hủy tiếp.' });
+    }
+  }, [revokeGrant, revokeLeftMs]);
+
+  // Nhớ lớp đang chọn trên máy này (quét nhiều đợt không phải chọn lại). "Phiếu hủy" thì không nhớ.
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved && targets.some((t) => t.id === saved)) setProductId(saved);
   }, [targets]);
   useEffect(() => {
     productRef.current = productId;
-    if (productId) localStorage.setItem(STORAGE_KEY, productId);
+    if (productId && productId !== REVOKE_ID) localStorage.setItem(STORAGE_KEY, productId);
   }, [productId]);
 
   const current = targets.find((t) => t.id === productId);
 
-  /** ok: 1 tiếng cao · replace (thay phiếu online): 2 tiếng lên giọng · bad: 1 tiếng trầm. */
-  const beep = useCallback((sound: boolean | 'replace') => {
-    const kind = sound === 'replace' ? 'replace' : sound ? 'ok' : 'bad';
+  /** ok: 1 tiếng cao · replace (thay phiếu online): 2 tiếng lên giọng · revoke (đã hủy phiếu): 2 tiếng xuống giọng · bad: 1 tiếng trầm. */
+  const beep = useCallback((sound: boolean | 'replace' | 'revoke') => {
+    const kind = sound === 'replace' || sound === 'revoke' ? sound : sound ? 'ok' : 'bad';
     try {
       const ctx = audioRef.current;
       if (ctx) {
-        const notes = kind === 'replace' ? [660, 990] : kind === 'ok' ? [1046] : [220];
+        const notes = kind === 'replace' ? [660, 990] : kind === 'revoke' ? [880, 440] : kind === 'ok' ? [1046] : [220];
         const len = kind === 'bad' ? 0.35 : 0.15;
         notes.forEach((freq, i) => {
           const at = ctx.currentTime + i * 0.18;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.frequency.value = freq;
-          osc.type = kind === 'bad' ? 'square' : kind === 'replace' ? 'triangle' : 'sine';
+          osc.type = kind === 'bad' ? 'square' : kind === 'replace' ? 'triangle' : kind === 'revoke' ? 'sawtooth' : 'sine';
           gain.gain.setValueAtTime(0.18, at);
           gain.gain.exponentialRampToValueAtTime(0.001, at + len);
           osc.connect(gain).connect(ctx.destination);
@@ -118,7 +150,7 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
           osc.stop(at + len);
         });
       }
-      navigator.vibrate?.(kind === 'ok' ? 60 : kind === 'replace' ? [60, 60, 60, 60, 160] : [80, 60, 80]);
+      navigator.vibrate?.(kind === 'ok' ? 60 : kind === 'replace' ? [60, 60, 60, 60, 160] : kind === 'revoke' ? [200, 80, 200] : [80, 60, 80]);
     } catch {
       // không có âm thanh cũng không sao
     }
@@ -130,6 +162,36 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
       if (!pid) {
         setFeedback({ tone: 'warn', title: 'Chưa chọn lớp', detail: 'Chọn lớp của thùng phiếu đang kiểm trước khi quét.' });
         beep(false);
+        return;
+      }
+      if (pid === REVOKE_ID) {
+        const grant = grantRef.current;
+        if (!grant) {
+          setFeedback({ tone: 'warn', title: 'Chưa bật chế độ hủy phiếu', detail: 'Nhập mật khẩu Super Admin rồi bấm "Bật chế độ hủy".' });
+          beep(false);
+          return;
+        }
+        busyRef.current = true;
+        setBusy(true);
+        try {
+          const res = await scanRevokeTicket({ grant: grant.grant, text });
+          if (!res.ok) {
+            if (res.message.includes('hết hạn')) setRevokeGrant(null);
+            setFeedback({ tone: 'error', title: 'Không hủy được', detail: res.message });
+            beep(false);
+            return;
+          }
+          const fb = describeRevoke(res.data);
+          setFeedback(fb);
+          beep(res.data.kind === 'revoked' ? 'revoke' : false);
+          if (res.data.kind === 'revoked') router.refresh();
+        } catch {
+          setFeedback({ tone: 'error', title: 'Mất kết nối', detail: 'Kiểm tra mạng rồi quét lại phiếu này.' });
+          beep(false);
+        } finally {
+          busyRef.current = false;
+          setBusy(false);
+        }
         return;
       }
       busyRef.current = true;
@@ -382,8 +444,11 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
         <select
           id="paper-class"
           value={productId}
-          onChange={(e) => setProductId(e.target.value)}
-          className="mt-2 w-full rounded-xl border-2 border-zinc-300 bg-white px-3 py-3 text-lg font-semibold focus:border-burgundy focus:outline-none"
+          onChange={(e) => {
+            setProductId(e.target.value);
+            if (e.target.value !== REVOKE_ID) setRevokeGrant(null);
+          }}
+          className={`mt-2 w-full rounded-xl border-2 bg-white px-3 py-3 text-lg font-semibold focus:outline-none ${revokeMode ? 'border-red-500 text-red-700 focus:border-red-600' : 'border-zinc-300 focus:border-burgundy'}`}
         >
           <option value="">— Chọn lớp —</option>
           {targets.map((t) => (
@@ -391,11 +456,39 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
               {t.label} ({t.paperCount} phiếu giấy)
             </option>
           ))}
+          {superAdmin && <option value={REVOKE_ID}>🚫 Phiếu hủy (vô hiệu phiếu)</option>}
         </select>
         {current && (
           <p className="mt-2 text-sm text-zinc-600">
             Đang ghi phiếu cho <b className="text-burgundy">{current.label}</b> · đã có {current.paperCount} phiếu giấy.
           </p>
+        )}
+        {revokeMode && !revokeGrant && (
+          <RevokeModeForm
+            onStarted={(g) => {
+              setRevokeGrant(g);
+              setClock(Date.now());
+              setFeedback(null);
+            }}
+          />
+        )}
+        {revokeMode && revokeGrant && (
+          <div role="status" className="mt-3 rounded-xl border-2 border-red-700 bg-red-600 p-3 text-white">
+            <p className="text-lg font-bold">🚫 ĐANG Ở CHẾ ĐỘ HỦY PHIẾU · còn {formatLeft(revokeLeftMs)}</p>
+            <p className="mt-1 text-sm">
+              Mỗi phiếu quét / nhập mã sẽ bị vô hiệu. Phiếu đã bầu thì lượt bầu bị hủy theo. Lý do: <b>{revokeGrant.reason}</b>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setRevokeGrant(null);
+                setProductId('');
+              }}
+              className="mt-2 min-h-11 rounded-lg bg-white px-4 text-sm font-semibold text-red-700"
+            >
+              Thoát chế độ hủy
+            </button>
+          </div>
         )}
       </Card>
 
@@ -417,7 +510,7 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
           />
           {cameraOn ? (
             <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
-              <div className={`aspect-square w-[58%] max-w-72 rounded-2xl border-4 ${busy ? 'border-amber-300' : 'border-white/80'} shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]`} />
+              <div className={`aspect-square w-[58%] max-w-72 rounded-2xl border-4 ${busy ? 'border-amber-300' : revokeMode && revokeGrant ? 'border-red-500' : 'border-white/80'} shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]`} />
               {zoom > 1 && (
                 <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2.5 py-1 text-sm font-semibold text-white">{zoom.toFixed(1)}×</span>
               )}
@@ -527,6 +620,25 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
         </div>
       )}
 
+      {superAdmin && (revokeMode || revoked.length > 0) && (
+        <Card title={`Phiếu bạn vừa hủy (${revoked.length})`}>
+          {revoked.length === 0 ? (
+            <p className="text-sm text-zinc-500">Chưa hủy phiếu nào.</p>
+          ) : (
+            <ul className="divide-y divide-zinc-100">
+              {revoked.map((t) => (
+                <RevokedRow
+                  key={t.tokenId}
+                  ticket={t}
+                  onDone={afterEdit}
+                  onError={(m) => setFeedback({ tone: 'error', title: 'Không gỡ được', detail: m })}
+                />
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
       <Card title={`Phiếu bạn vừa quét (${recent.length})`}>
         {recent.length === 0 ? (
           <p className="text-sm text-zinc-500">Chưa có phiếu nào.</p>
@@ -562,11 +674,124 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
 
 const TONES = {
   ok: 'border-emerald-400 bg-emerald-50 text-emerald-900',
+  revoke: 'border-red-800 bg-red-600 text-white',
   replace: 'border-orange-500 bg-orange-50 text-orange-950',
   info: 'border-sky-300 bg-sky-50 text-sky-900',
   warn: 'border-amber-400 bg-amber-50 text-amber-900',
   error: 'border-red-400 bg-red-50 text-red-900',
 } as const;
+
+function formatLeft(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function describeRevoke(r: RevokeScanResult): Feedback {
+  switch (r.kind) {
+    case 'revoked':
+      return {
+        tone: 'revoke',
+        title: `🚫 Đã hủy phiếu ${r.serial}${r.voidedLabel ? ` · lượt bầu của ${r.voidedLabel} bị hủy (−1)` : ''}`,
+        detail: `Lý do: ${r.reason}. Quét nhầm? Bấm "Gỡ hủy" ở danh sách "Phiếu bạn vừa hủy" trong 30 phút.`,
+      };
+    case 'already_revoked':
+      return { tone: 'info', title: `Phiếu ${r.serial} đã bị vô hiệu từ trước`, detail: r.reason ? `Lý do: ${r.reason}. Không làm gì thêm.` : 'Không làm gì thêm.' };
+    default:
+      return describe(r);
+  }
+}
+
+/** Bật chế độ hủy: mật khẩu Super Admin + lý do → vé hủy 30 phút. */
+function RevokeModeForm({ onStarted }: { onStarted: (g: { grant: string; expiresAt: string; reason: string }) => void }) {
+  const [password, setPassword] = useState('');
+  const [reason, setReason] = useState('Phiếu hủy');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const start = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!window.confirm(`Bật chế độ HỦY PHIẾU trong 30 phút?\nMỗi phiếu quét sẽ bị vô hiệu; phiếu đã bầu thì lượt bầu bị hủy theo.\nLý do: ${reason}`)) return;
+    setPending(true);
+    setError('');
+    try {
+      const res = await startRevokeMode({ password, reason });
+      if (res.ok) onStarted({ ...res.data, reason: reason.trim() });
+      else setError(res.message);
+    } catch {
+      setError('Mất kết nối, thử lại.');
+    } finally {
+      setPending(false);
+      setPassword('');
+    }
+  };
+  return (
+    <form onSubmit={start} className="mt-3 space-y-3 rounded-xl border-2 border-red-300 bg-red-50 p-3">
+      <p className="text-sm font-semibold text-red-800">
+        Chế độ hủy: mỗi phiếu quét sẽ bị <b>vô hiệu</b> (phiếu đã bầu thì lượt bầu bị hủy, lớp bị trừ 1). Người hủy tự gỡ được trong 30 phút.
+      </p>
+      <label className="block text-sm font-medium text-zinc-700">
+        Lý do (ghi cho mọi phiếu quét hủy)
+        <input
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          required
+          minLength={3}
+          maxLength={300}
+          className="mt-1 min-h-12 w-full rounded-xl border-2 border-zinc-300 px-3 text-base focus:border-red-500 focus:outline-none"
+        />
+      </label>
+      <label className="block text-sm font-medium text-zinc-700">
+        Mật khẩu Super Admin
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          autoComplete="current-password"
+          className="mt-1 min-h-12 w-full rounded-xl border-2 border-zinc-300 px-3 text-base focus:border-red-500 focus:outline-none"
+        />
+      </label>
+      {error && <p className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
+      <button type="submit" disabled={pending || !password} className="min-h-12 w-full rounded-xl bg-red-600 px-4 text-base font-bold text-white disabled:opacity-60">
+        {pending ? 'Đang kiểm tra…' : '🚫 Bật chế độ hủy (30 phút)'}
+      </button>
+    </form>
+  );
+}
+
+function RevokedRow({ ticket, onDone, onError }: { ticket: RevokedTicket; onDone: (m: string) => void; onError: (m: string) => void }) {
+  const [pending, setPending] = useState(false);
+  const undo = async () => {
+    const q = ticket.voidedLabel
+      ? `Gỡ hủy phiếu ${ticket.serial}? Phiếu và lượt bầu của ${ticket.voidedLabel} được khôi phục.`
+      : `Gỡ hủy phiếu ${ticket.serial}? Phiếu trở lại như trước khi hủy.`;
+    if (!window.confirm(q)) return;
+    setPending(true);
+    try {
+      const res = await undoRevokeTicket({ tokenId: ticket.tokenId });
+      if (res.ok) onDone(`Đã gỡ hủy phiếu ${res.data.serial}${res.data.restoredLabel ? ` · khôi phục lượt bầu cho ${res.data.restoredLabel}` : ''}.`);
+      else onError(res.message);
+    } catch {
+      onError('Mất kết nối, thử lại.');
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <span className="font-mono text-xl font-bold text-red-700">{ticket.serial}</span>
+      <span className="text-xs text-zinc-500">{formatDateTime(ticket.at)}</span>
+      {ticket.voidedLabel && <Badge tone="red">Hủy lượt bầu: {ticket.voidedLabel}</Badge>}
+      <span className="text-sm text-zinc-600">{ticket.reason}</span>
+      {ticket.undoable ? (
+        <button type="button" onClick={() => void undo()} disabled={pending} className={`${btn.secondary} ml-auto min-h-11 text-sm`}>
+          {pending ? 'Đang gỡ…' : '↩ Gỡ hủy'}
+        </button>
+      ) : (
+        <Badge tone="zinc">Quá 30 phút</Badge>
+      )}
+    </li>
+  );
+}
 
 function describe(r: PaperScanResult): Feedback {
   switch (r.kind) {

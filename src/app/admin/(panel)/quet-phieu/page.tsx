@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/admin/ui';
 import { isSuperAdmin, requireAdmin } from '@/server/auth';
 import { requireActiveContest } from '@/server/contest';
+import { listMyRecentRevokes } from '@/server/services/paper-revoke';
 import { listMyRecentPaperVotes, listPaperTargets } from '@/server/services/paper-votes';
 import { PaperScanner } from './PaperScanner';
 
@@ -11,7 +12,13 @@ import { PaperScanner } from './PaperScanner';
 export default async function PaperScanPage() {
   const user = await requireAdmin();
   const contest = await requireActiveContest();
-  const [targets, recent] = await Promise.all([listPaperTargets(contest.id), listMyRecentPaperVotes(contest.id, user.id)]);
+  const superAdmin = isSuperAdmin(user);
+  const [targets, recent, revoked] = await Promise.all([
+    listPaperTargets(contest.id),
+    listMyRecentPaperVotes(contest.id, user.id),
+    // Chế độ "Phiếu hủy" chỉ dành cho Super Admin.
+    superAdmin ? listMyRecentRevokes(contest.id, user.id) : Promise.resolve([]),
+  ]);
   const totalPaper = targets.reduce((sum, t) => sum + t.paperCount, 0);
 
   return (
@@ -29,7 +36,7 @@ export default async function PaperScanPage() {
           </a>
         }
       />
-      <PaperScanner targets={targets} recent={recent} superAdmin={isSuperAdmin(user)} />
+      <PaperScanner targets={targets} recent={recent} revoked={revoked} superAdmin={superAdmin} />
     </div>
   );
 }

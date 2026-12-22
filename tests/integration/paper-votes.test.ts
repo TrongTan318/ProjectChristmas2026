@@ -23,6 +23,9 @@ describe.skipIf(!enabled)('Phiếu giấy ưu tiên hơn online (tích hợp DB)
   const { createTokenBatch } = await import('@/server/services/tokens');
   const paper = await import('@/server/services/paper-votes');
   const { buildAllTicketsWorkbook, buildVotesWorkbook } = await import('@/server/reports/excel');
+  const revoke = await import('@/server/services/paper-revoke');
+  const { getResults } = await import('@/server/services/results');
+  const { invalidate } = await import('@/server/cache');
 
   let contestId = '';
   let A = '';
@@ -248,5 +251,80 @@ describe.skipIf(!enabled)('Phiếu giấy ưu tiên hơn online (tích hợp DB)
 
     const sum = wb.getWorksheet('Tổng hợp theo lớp')!;
     expect([sum.getRow(5).getCell(1).value, sum.getRow(5).getCell(6).value]).toEqual(['Tổng cộng', 3]);
+  });
+  /* ---------- Chế độ Phiếu hủy + phiếu vô hiệu không tồn tại trong kết quả ---------- */
+
+  const tokenOf = async (serial: number) => prisma.voteToken.findFirstOrThrow({ where: { contestId, serial }, include: { vote: true } });
+  const results = async () => {
+    invalidate('r:');
+    return getResults(contestId);
+  };
+
+  it('vé hủy: đúng người mới dùng được, sai người / vé giả bị từ chối', async () => {
+    const { grant } = await revoke.issueRevokeGrant(userId, 'Phiếu rách');
+    expect(await revoke.verifyRevokeGrant(grant, userId)).toBe('Phiếu rách');
+    await expect(revoke.verifyRevokeGrant(grant, otherUserId)).rejects.toThrow(/hết hạn/);
+    await expect(revoke.verifyRevokeGrant(grant.slice(0, -2) + 'xx', userId)).rejects.toThrow(/hết hạn/);
+  });
+
+  it('quét hủy phiếu chưa dùng → vô hiệu; gỡ hủy → về chưa dùng', async () => {
+    const b = await issue();
+    const r = await revoke.revokeScannedTicket(contestId, userId, `https://x.vn/v/${b.token}`, 'Phiếu rách');
+    expect(r).toMatchObject({ kind: 'revoked', voidedLabel: null, undoable: true });
+    expect(await tokenOf(b.serial)).toMatchObject({ status: 'REVOKED', revokeReason: 'Phiếu rách', revokedById: userId });
+    expect((await revoke.revokeScannedTicket(contestId, userId, b.token, 'x')).kind).toBe('already_revoked');
+
+    const list = await revoke.listMyRecentRevokes(contestId, userId);
+    expect(list).toHaveLength(1);
+    await revoke.undoRevoke(contestId, userId, list[0]!.tokenId);
+    expect(await tokenOf(b.serial)).toMatchObject({ status: 'ACTIVE', revokedById: null, revokeReason: null });
+    expect(await prisma.auditLog.count({ where: { action: { in: ['token.revoke.scan', 'token.revoke.undo'] } } })).toBe(2);
+  });
+
+  it('quét hủy phiếu đã bầu → hủy luôn lượt bầu (lớp −1); gỡ hủy → khôi phục lượt bầu', async () => {
+    const b = await issue();
+    await voteOnline(b.token, B);
+    expect(await counts()).toEqual({ A: 0, B: 1, C: 0 });
+
+    const r = await revoke.revokeScannedTicket(contestId, userId, b.token, 'Phiếu không hợp lệ');
+    expect(r).toMatchObject({ kind: 'revoked', voidedLabel: 'Lớp B' });
+    expect(await counts()).toEqual({ A: 0, B: 0, C: 0 });
+    expect((await tokenOf(b.serial)).vote).toMatchObject({ status: 'INVALIDATED', invalidReason: 'Phiếu hủy: Phiếu không hợp lệ' });
+    expect((await results()).ranking.find((x) => x.productId === B)?.votes).toBe(0);
+
+    await revoke.undoRevoke(contestId, userId, (await tokenOf(b.serial)).id);
+    expect(await counts()).toEqual({ A: 0, B: 1, C: 0 });
+    expect(await tokenOf(b.serial)).toMatchObject({ status: 'USED' });
+    expect((await tokenOf(b.serial)).vote).toMatchObject({ status: 'VALID', invalidReason: null });
+  });
+
+  it('gỡ hủy: người khác hoặc quá 30 phút thì không được; hủy theo dải seri không gỡ được', async () => {
+    const [b1, b2, b3] = [await issue(), await issue(), await issue()];
+    await revoke.revokeScannedTicket(contestId, userId, b1.token, 'Phiếu hủy');
+    const t1 = await tokenOf(b1.serial);
+    await expect(revoke.undoRevoke(contestId, otherUserId, t1.id)).rejects.toThrow(/30 phút/);
+
+    await revoke.revokeScannedTicket(contestId, userId, b2.token, 'Phiếu hủy');
+    const t2 = await tokenOf(b2.serial);
+    await prisma.voteToken.update({ where: { id: t2.id }, data: { revokedAt: new Date(Date.now() - 31 * 60_000) } });
+    await expect(revoke.undoRevoke(contestId, userId, t2.id)).rejects.toThrow(/30 phút/);
+
+    // Vô hiệu theo dải seri ở trang Quản lý phiếu: không có người hủy → vĩnh viễn.
+    await prisma.voteToken.updateMany({ where: { serial: b3.serial }, data: { status: 'REVOKED', revokedAt: new Date(), revokeReason: 'mất' } });
+    await expect(revoke.undoRevoke(contestId, userId, (await tokenOf(b3.serial)).id)).rejects.toThrow(/30 phút/);
+  });
+
+  it('kết quả: phiếu vô hiệu không vào tổng, lượt bầu gắn với phiếu vô hiệu không được đếm', async () => {
+    const [b1, b2, b3] = [await issue(), await issue(), await issue()];
+    await voteOnline(b1.token, A);
+    await voteOnline(b2.token, A);
+    // Dữ liệu lạ: phiếu vô hiệu mà lượt bầu vẫn hợp lệ → vẫn không tính.
+    await prisma.voteToken.updateMany({ where: { serial: b2.serial }, data: { status: 'REVOKED' } });
+    await prisma.voteToken.updateMany({ where: { serial: b3.serial }, data: { status: 'REVOKED' } });
+
+    const r = await results();
+    expect(r.totals).toMatchObject({ issued: 1, used: 1, remaining: 0, validVotes: 1, invalidVotes: 0 });
+    expect(r.totals).not.toHaveProperty('revoked');
+    expect(r.ranking.find((x) => x.productId === A)?.votes).toBe(1);
   });
 });
