@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, btn, Card } from '@/components/admin/ui';
+import { centerCrop, clampZoom, decodeSize, DIGITAL_ZOOM, nextCameraId, pinchZoom, zoomRange, type ZoomRange } from '@/lib/camera-zoom';
 import { formatDateTime } from '@/lib/format';
 import type { PaperScanResult, ScannedVote } from '@/server/services/paper-votes';
 import { deletePaperVote, movePaperVote, scanPaperVote } from './actions';
@@ -15,6 +16,24 @@ interface Target {
 }
 
 const STORAGE_KEY = 'paperScan.productId';
+/** Camera đã chọn trên máy này (sau / trước, hoặc webcam cụ thể trên laptop). */
+const CAMERA_KEY = 'paperScan.camera';
+
+type CameraChoice = { facing: 'environment' | 'user' } | { deviceId: string };
+
+function loadCameraChoice(): CameraChoice | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(CAMERA_KEY) ?? 'null') as unknown;
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      if (o.facing === 'user' || o.facing === 'environment') return { facing: o.facing };
+      if (typeof o.deviceId === 'string' && o.deviceId) return { deviceId: o.deviceId };
+    }
+  } catch {
+    // giá trị hỏng: dùng camera sau
+  }
+  return null;
+}
 /** Cùng một QR còn trước camera: bỏ qua trong khoảng này để không gửi lặp. */
 const SAME_CODE_COOLDOWN_MS = 4000;
 const SCAN_INTERVAL_MS = 180;
@@ -50,6 +69,21 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
   const lastRef = useRef({ text: '', at: 0 });
   const productRef = useRef('');
   const audioRef = useRef<AudioContext | null>(null);
+
+  // Đổi camera + zoom
+  const [cameraIds, setCameraIds] = useState<string[]>([]);
+  const [facing, setFacing] = useState<string | undefined>(undefined);
+  const [zoom, setZoom] = useState(1);
+  const [zoomInfo, setZoomInfo] = useState<{ range: ZoomRange; hardware: boolean }>({ range: { ...DIGITAL_ZOOM }, hardware: false });
+  const zoomRef = useRef(1);
+  const zoomInfoRef = useRef(zoomInfo);
+  const hardwareZoomRef = useRef(false);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  /** Camera đang mở: hướng (điện thoại) hoặc deviceId (laptop). */
+  const activeRef = useRef<{ facing?: string; deviceId?: string }>({});
+  /** Mỗi lần bật camera một số mới: vòng đọc của lần bật cũ tự dừng khi đổi camera. */
+  const sessionRef = useRef(0);
+  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
 
   // Nhớ lớp đang chọn trên máy này (quét nhiều đợt không phải chọn lại).
   useEffect(() => {
@@ -123,14 +157,27 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
   );
 
   const stopCamera = useCallback(() => {
+    sessionRef.current++;
     window.clearTimeout(timerRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    trackRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraOn(false);
   }, []);
 
-  const startCamera = useCallback(async () => {
+  const applyZoom = useCallback((value: number) => {
+    const z = clampZoom(value, zoomInfoRef.current.range);
+    zoomRef.current = z;
+    setZoom(z);
+    const track = trackRef.current;
+    if (hardwareZoomRef.current && track) {
+      // Zoom thật của camera (Chrome Android); lỗi thì giữ nguyên.
+      track.applyConstraints({ advanced: [{ zoom: z } as MediaTrackConstraintSet] }).catch(() => undefined);
+    }
+  }, []);
+
+  const startCamera = useCallback(async (choice?: CameraChoice) => {
     setCameraError('');
     setBlocked(false);
     if (!audioRef.current) {
@@ -145,17 +192,53 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
       setCameraError('Trình duyệt không mở được camera. Camera chỉ hoạt động khi trang mở bằng HTTPS (hoặc localhost).');
       return;
     }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    const pick: CameraChoice = choice ?? loadCameraChoice() ?? { facing: 'environment' };
+    // Độ phân giải cao hơn để zoom số vẫn đủ nét; khi không zoom ảnh vẫn được thu nhỏ trước khi đọc.
+    const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    const open = (c: CameraChoice) =>
+      navigator.mediaDevices.getUserMedia({
+        video: 'deviceId' in c ? { deviceId: { exact: c.deviceId }, ...size } : { facingMode: { ideal: c.facing }, ...size },
         audio: false,
       });
+    const session = ++sessionRef.current;
+    try {
+      let stream: MediaStream;
+      try {
+        stream = await open(pick);
+      } catch (e) {
+        // Webcam đã chọn không còn (rút ra, máy khác) → về camera sau.
+        if ('deviceId' in pick && e instanceof DOMException && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) {
+          localStorage.removeItem(CAMERA_KEY);
+          stream = await open({ facing: 'environment' });
+        } else throw e;
+      }
+      if (session !== sessionRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       const video = videoRef.current;
       if (!video) return;
       video.srcObject = stream;
       await video.play();
       setCameraOn(true);
+
+      const track = stream.getVideoTracks()[0] ?? null;
+      trackRef.current = track;
+      const settings = track?.getSettings() ?? {};
+      activeRef.current = { facing: settings.facingMode, deviceId: settings.deviceId };
+      setFacing(settings.facingMode);
+      const caps = (track?.getCapabilities?.() ?? {}) as { zoom?: { min?: number; max?: number; step?: number } };
+      const info = zoomRange(caps.zoom);
+      hardwareZoomRef.current = info.hardware;
+      zoomInfoRef.current = info;
+      setZoomInfo(info);
+      zoomRef.current = info.range.min;
+      setZoom(info.range.min);
+      navigator.mediaDevices
+        .enumerateDevices()
+        .then((list) => setCameraIds(list.filter((d) => d.kind === 'videoinput' && d.deviceId).map((d) => d.deviceId)))
+        .catch(() => setCameraIds([]));
 
       // Bộ đọc QR có sẵn của trình duyệt (Chrome Android…) nếu có; không thì jsQR (iPhone, Firefox…).
       let detector: Detector | null = null;
@@ -171,24 +254,26 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
       const jsQR = detector ? null : (await import('jsqr')).default;
 
       const tick = async () => {
-        if (!streamRef.current) return;
+        if (!streamRef.current || session !== sessionRef.current) return;
         try {
           if (!busyRef.current && video.readyState >= 2 && video.videoWidth > 0) {
             let text: string | null = null;
-            if (detector) {
+            // Zoom số: chỉ đọc vùng giữa khung, ở độ phân giải gốc (mã nhỏ / ở xa đọc tốt hơn).
+            const digital = !hardwareZoomRef.current && zoomRef.current > 1;
+            if (detector && !digital) {
               const found = await detector.detect(video);
               text = found[0]?.rawValue ?? null;
-            } else if (jsQR) {
-              const scale = Math.min(1, DECODE_MAX_WIDTH / video.videoWidth);
-              const w = Math.round(video.videoWidth * scale);
-              const h = Math.round(video.videoHeight * scale);
+            } else {
+              const crop = centerCrop(video.videoWidth, video.videoHeight, digital ? zoomRef.current : 1);
+              const { w, h } = decodeSize(crop.sw, crop.sh, DECODE_MAX_WIDTH);
               const canvas = (canvasRef.current ??= document.createElement('canvas'));
               canvas.width = w;
               canvas.height = h;
               const ctx = canvas.getContext('2d', { willReadFrequently: true });
               if (ctx) {
-                ctx.drawImage(video, 0, 0, w, h);
-                text = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? null;
+                ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+                if (detector) text = (await detector.detect(canvas))[0]?.rawValue ?? null;
+                else if (jsQR) text = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? null;
               }
             }
             const now = Date.now();
@@ -202,7 +287,7 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
         } catch {
           // khung hình lỗi: bỏ qua, thử khung sau
         }
-        timerRef.current = window.setTimeout(tick, SCAN_INTERVAL_MS);
+        if (session === sessionRef.current) timerRef.current = window.setTimeout(tick, SCAN_INTERVAL_MS);
       };
       void tick();
     } catch (e) {
@@ -221,6 +306,38 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
   }, [stopCamera, submit]);
 
   useEffect(() => stopCamera, [stopCamera]);
+
+  /** Điện thoại: đổi camera sau ↔ trước. Laptop / máy không báo hướng camera: lần lượt từng webcam. */
+  const switchCamera = useCallback(async () => {
+    const { facing, deviceId } = activeRef.current;
+    let next: CameraChoice | null = null;
+    if (facing === 'user' || facing === 'environment') next = { facing: facing === 'user' ? 'environment' : 'user' };
+    else {
+      const id = nextCameraId(cameraIds, deviceId ?? null);
+      if (id) next = { deviceId: id };
+    }
+    if (!next) return;
+    localStorage.setItem(CAMERA_KEY, JSON.stringify(next));
+    stopCamera();
+    await startCamera(next);
+  }, [cameraIds, startCamera, stopCamera]);
+
+  const touchDistance = (t: React.TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY);
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (cameraOn && e.touches.length === 2) pinchRef.current = { distance: touchDistance(e.touches), zoom: zoomRef.current };
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const start = pinchRef.current;
+    if (!start || e.touches.length !== 2) return;
+    applyZoom(pinchZoom(start.zoom, start.distance, touchDistance(e.touches), zoomInfoRef.current.range));
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length < 2) pinchRef.current = null;
+  };
+
+  const digitalZoom = !zoomInfo.hardware && zoom > 1;
+  // Không lật hình như soi gương (kể cả camera trước / webcam laptop): chữ và mã trên phiếu luôn đúng chiều.
+  const videoTransform = digitalZoom ? `scale(${zoom})` : '';
 
   // Biết trước quyền đang bị chặn (Chrome, Safari 16+…) → hiện hướng dẫn ngay; người dùng mở quyền
   // ở cài đặt rồi quay lại thì tự ẩn hướng dẫn.
@@ -283,11 +400,27 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
       </Card>
 
       <Card>
-        <div className="relative overflow-hidden rounded-xl bg-zinc-900">
-          <video ref={videoRef} playsInline muted className={`aspect-[4/3] w-full object-cover ${cameraOn ? '' : 'hidden'}`} />
+        <div
+          className="relative overflow-hidden rounded-xl bg-zinc-900"
+          style={cameraOn ? { touchAction: 'pan-y' } : undefined}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          onTouchCancel={onTouchEnd}
+        >
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            style={videoTransform ? { transform: videoTransform } : undefined}
+            className={`aspect-[4/3] w-full object-cover transition-transform duration-100 ${cameraOn ? '' : 'hidden'}`}
+          />
           {cameraOn ? (
             <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
-              <div className={`size-[58%] max-w-72 rounded-2xl border-4 ${busy ? 'border-amber-300' : 'border-white/80'} shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]`} />
+              <div className={`aspect-square w-[58%] max-w-72 rounded-2xl border-4 ${busy ? 'border-amber-300' : 'border-white/80'} shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]`} />
+              {zoom > 1 && (
+                <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2.5 py-1 text-sm font-semibold text-white">{zoom.toFixed(1)}×</span>
+              )}
             </div>
           ) : (
             <div className="grid aspect-[4/3] w-full place-items-center p-6 text-center text-zinc-300">
@@ -300,15 +433,60 @@ export function PaperScanner({ targets, recent, superAdmin }: { targets: Target[
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {cameraOn ? (
-            <button type="button" onClick={stopCamera} className={`${btn.secondary} min-h-12 flex-1 text-base`}>
-              Tắt camera
-            </button>
+            <>
+              <button type="button" onClick={stopCamera} className={`${btn.secondary} min-h-12 flex-1 text-base`}>
+                Tắt camera
+              </button>
+              {cameraIds.length > 1 && (
+                <button type="button" onClick={() => void switchCamera()} className={`${btn.secondary} min-h-12 flex-1 text-base`}>
+                  🔄 Đổi camera{facing === 'user' ? ' (đang: trước)' : facing === 'environment' ? ' (đang: sau)' : ''}
+                </button>
+              )}
+            </>
           ) : (
             <button type="button" onClick={() => void startCamera()} className={`${btn.primary} min-h-12 flex-1 text-base`}>
               📷 Bật camera
             </button>
           )}
         </div>
+        {cameraOn && (
+          <div className="mt-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Thu nhỏ"
+                onClick={() => applyZoom(zoom - zoomInfo.range.step)}
+                disabled={zoom <= zoomInfo.range.min}
+                className={`${btn.secondary} min-h-12 min-w-12 text-2xl leading-none`}
+              >
+                −
+              </button>
+              <input
+                type="range"
+                aria-label="Zoom camera"
+                min={zoomInfo.range.min}
+                max={zoomInfo.range.max}
+                step={0.1}
+                value={zoom}
+                onChange={(e) => applyZoom(Number(e.target.value))}
+                className="h-12 min-w-0 flex-1 accent-burgundy"
+              />
+              <button
+                type="button"
+                aria-label="Phóng to"
+                onClick={() => applyZoom(zoom + zoomInfo.range.step)}
+                disabled={zoom >= zoomInfo.range.max}
+                className={`${btn.secondary} min-h-12 min-w-12 text-2xl leading-none`}
+              >
+                +
+              </button>
+              <span className="w-14 text-right font-mono text-base font-semibold tabular-nums">{zoom.toFixed(1)}×</span>
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">
+              Zoom {zoomInfo.hardware ? 'bằng camera' : 'số (đọc vùng giữa khung)'} · trên điện thoại có thể chụm 2 ngón trên hình.
+            </p>
+          </div>
+        )}
         {blocked && !cameraOn && <CameraHelp onRetry={() => void startCamera()} />}
         {cameraError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{cameraError}</p>}
 
