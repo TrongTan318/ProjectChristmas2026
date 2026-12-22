@@ -132,7 +132,7 @@ export interface TicketFacts {
   online: { productId: string; at: Date | null } | null;
   /** Lượt quét ở trang admin (phiếu giấy). */
   admin: { productId: string; recordedById: string | null; at: Date } | null;
-  /** Lớp đang thực sự nhận phiếu (lượt bầu hợp lệ — cùng cách đếm với bảng xếp hạng); null = không tính. */
+  /** Lớp đang thực sự nhận phiếu (lượt bầu hợp lệ, phiếu không vô hiệu — cùng cách đếm với bảng xếp hạng); null = không tính. */
   countedProductId: string | null;
 }
 
@@ -147,7 +147,7 @@ export function ticketFacts(t: TicketInput): TicketFacts {
         ? { productId: v.replacedOnlineProductId, at: v.replacedOnlineAt }
         : null;
   const admin = v && v.source === 'PAPER' ? { productId: v.productId, recordedById: v.recordedById, at: v.createdAt } : null;
-  const counted = v && v.status === 'VALID' ? v.productId : null;
+  const counted = v && v.status === 'VALID' && t.tokenStatus !== 'REVOKED' ? v.productId : null;
 
   let state: TicketState;
   if (t.tokenStatus === 'REVOKED') state = 'Phiếu vô hiệu';

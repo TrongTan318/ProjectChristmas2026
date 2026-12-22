@@ -76,3 +76,37 @@ export function canEditOwnPaperVote(vote: PaperEditTarget, userId: string, now: 
   const age = now.getTime() - vote.createdAt.getTime();
   return age >= 0 && age <= PAPER_EDIT_WINDOW_MS;
 }
+
+/* ---------- Chế độ "Phiếu hủy": quét để vô hiệu phiếu ---------- */
+
+export type RevokeScanDecision =
+  /** Phiếu chưa dùng (hoặc đã dùng mà không có lượt bầu) → vô hiệu. */
+  | 'revoke'
+  /** Có lượt bầu hợp lệ → hủy lượt bầu (lớp bị trừ 1) + vô hiệu phiếu, cùng transaction. */
+  | 'revoke_and_void'
+  /** Lượt bầu đã bị hủy từ trước → chỉ vô hiệu phiếu. */
+  | 'revoke_voided'
+  | 'already_revoked';
+
+/** Quét một phiếu ở chế độ "Phiếu hủy" (theo quyết định người dùng: phiếu đã bầu thì hủy luôn lượt bầu). */
+export function decideRevokeScan(state: PaperScanState): RevokeScanDecision {
+  if (state.tokenStatus === 'REVOKED') return 'already_revoked';
+  if (!state.vote) return 'revoke';
+  return state.vote.status === 'VALID' ? 'revoke_and_void' : 'revoke_voided';
+}
+
+export interface RevokedTicketTarget {
+  status: 'ACTIVE' | 'USED' | 'REVOKED';
+  revokedById: string | null;
+  revokedAt: Date | null;
+}
+
+/**
+ * Gỡ hủy (REVOKED → trạng thái trước khi hủy) — ngoại lệ duy nhất cho phiếu vô hiệu: chỉ phiếu do chính
+ * người này hủy bằng chế độ quét, trong 30 phút. Phiếu vô hiệu theo dải seri (không có revokedById) thì không.
+ */
+export function canUndoRevoke(token: RevokedTicketTarget, userId: string, now: Date = new Date()): boolean {
+  if (token.status !== 'REVOKED' || !token.revokedById || token.revokedById !== userId || !token.revokedAt) return false;
+  const age = now.getTime() - token.revokedAt.getTime();
+  return age >= 0 && age <= PAPER_EDIT_WINDOW_MS;
+}

@@ -13,6 +13,7 @@ const ITEMS = [
   { href: '/admin/tokens', label: 'Phiếu QR', icon: '▦' },
   { href: '/admin/votes', label: 'Phiếu bầu', icon: '✓' },
   { href: '/admin/quet-phieu', label: 'Quét phiếu giấy', icon: '📷' },
+  { href: '/admin/ket-qua', label: 'Ô số Kết quả', icon: '🔢', superOnly: true },
   { href: '/admin/lucky-draw', label: 'Quay số', icon: '🎰' },
   { href: '/admin/banners', label: 'Banner', icon: '▭' },
   { href: '/admin/news', label: 'Tin tức', icon: '✎' },
