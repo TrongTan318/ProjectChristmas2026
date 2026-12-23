@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { Results } from '@/server/services/results';
 import { mediaUrl } from '@/lib/media';
 import { formatDateTime, formatNumber } from '@/lib/format';
+import { RESULTS_NOTE_CLASS, RichText } from './RichText';
 
 const POLL_MS = 10_000;
 
@@ -16,7 +17,18 @@ function tileWidth(count: number): string {
 }
 
 /** Bảng xếp hạng công khai, tự làm mới mỗi 10 giây. */
-export function ResultsBoard({ initial, topN, compact }: { initial: Results; topN?: number; compact?: boolean }) {
+export function ResultsBoard({
+  initial,
+  topN,
+  compact,
+  note,
+}: {
+  initial: Results;
+  topN?: number;
+  compact?: boolean;
+  /** Ghi chú dưới các ô số (admin nhập ở /admin/ket-qua), có ký hiệu định dạng. */
+  note?: string;
+}) {
   const [data, setData] = useState(initial);
 
   useEffect(() => {
@@ -50,6 +62,12 @@ export function ResultsBoard({ initial, topN, compact }: { initial: Results; top
               <div className="mt-1 text-sm text-ivory/70">{s.label}</div>
             </div>
           ))}
+        </div>
+      )}
+
+      {!compact && note?.trim() && (
+        <div className="mt-6 rounded-xl border border-gold/25 bg-ink-soft/70 px-4 py-4 sm:px-6 sm:py-5">
+          <RichText text={note} tone="dark" className={RESULTS_NOTE_CLASS} />
         </div>
       )}
 

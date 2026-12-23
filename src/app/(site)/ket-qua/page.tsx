@@ -3,6 +3,7 @@ import { SectionHeading } from '@/components/site/Decor';
 import { LuckyResults } from '@/components/site/LuckyResults';
 import { ResultsBoard } from '@/components/site/ResultsBoard';
 import { getSiteSettings, requireActiveContest } from '@/server/contest';
+import { getResultsNote } from '@/server/result-stats';
 import { getPublicLuckyResults } from '@/server/services/lucky-draw';
 import { getResults } from '@/server/services/results';
 
@@ -10,10 +11,11 @@ export const metadata: Metadata = { title: 'Kết quả bình chọn' };
 
 export default async function ResultsPage() {
   const contest = await requireActiveContest();
-  const [settings, results, lucky] = await Promise.all([
+  const [settings, results, lucky, note] = await Promise.all([
     getSiteSettings(contest.id),
     getResults(contest.id),
     getPublicLuckyResults(contest.id, 'results'),
+    getResultsNote(contest.id),
   ]);
 
   return (
@@ -22,7 +24,7 @@ export default async function ResultsPage() {
         <SectionHeading eyebrow="Bình chọn" title="Kết quả & Bảng xếp hạng" />
         <div className="mt-14">
           <h3 className="mb-6 text-center font-serif text-2xl text-gold-light">Top {settings.rankingTopN} hang đá được yêu thích</h3>
-          <ResultsBoard initial={results} topN={settings.rankingTopN} />
+          <ResultsBoard initial={results} topN={settings.rankingTopN} note={note} />
         </div>
         <LuckyResults initial={lucky} />
       </div>

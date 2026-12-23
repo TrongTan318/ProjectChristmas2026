@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { parseRichText } from '@/lib/rich-text';
 import {
   DEFAULT_RESULT_STATS,
+  DEFAULT_RESULTS_NOTE,
+  MAX_RESULTS_NOTE,
   isOverridden,
   MAX_RESULT_STATS,
   parseResultStats,
@@ -91,5 +94,16 @@ describe('parseResultStats', () => {
     ['quá nhiều ô', Array.from({ length: MAX_RESULT_STATS + 1 }, (_, i) => ({ id: `s${i}`, label: 'A', source: 'used' }))],
   ])('từ chối: %s', (_name, input) => {
     expect(parseResultStats(input).ok).toBe(false);
+  });
+});
+
+describe('DEFAULT_RESULTS_NOTE', () => {
+  it('Điểm Sticker: dòng tiêu đề + danh sách 2 loại sticker', () => {
+    const blocks = parseRichText(DEFAULT_RESULTS_NOTE);
+    expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'list']);
+    const list = blocks[1];
+    expect(list.type === 'list' && list.items).toHaveLength(2);
+    expect(DEFAULT_RESULTS_NOTE).toContain('1 sticker = **30 điểm**');
+    expect(DEFAULT_RESULTS_NOTE.length).toBeLessThan(MAX_RESULTS_NOTE);
   });
 });
