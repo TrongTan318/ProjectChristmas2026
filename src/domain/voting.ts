@@ -92,3 +92,13 @@ export function rank<T extends RankedItem>(items: T[]): (T & { rank: number; per
     return { ...item, rank: lastRank, percent: total ? (item.votes / total) * 100 : 0 };
   });
 }
+
+/**
+ * Tổng số phiếu cho phần kết quả: phiếu vô hiệu (REVOKED) coi như không tồn tại —
+ * không vào "Tổng số phiếu" (= đã dùng + còn lại). Theo quyết định người dùng.
+ */
+export function tokenTotals(counts: Partial<Record<'ACTIVE' | 'USED' | 'REVOKED', number>>): { issued: number; used: number; remaining: number } {
+  const used = counts.USED ?? 0;
+  const remaining = counts.ACTIVE ?? 0;
+  return { issued: used + remaining, used, remaining };
+}

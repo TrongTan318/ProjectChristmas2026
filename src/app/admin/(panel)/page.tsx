@@ -60,10 +60,9 @@ export default async function DashboardPage() {
         <Stat label="Sản phẩm" value={totalProducts} hint={`${published} đã xuất bản`} />
         <Stat label="Tổng lượt xem" value={formatNumber(views._sum.viewCount ?? 0)} />
         <Stat label="Phiếu bầu hợp lệ" value={formatNumber(t.validVotes)} tone="burgundy" hint={t.invalidVotes ? `${t.invalidVotes} phiếu bị hủy` : undefined} />
-        <Stat label="Tổng phiếu phát hành" value={formatNumber(t.issued)} />
+        <Stat label="Tổng phiếu phát hành" value={formatNumber(t.issued)} hint="Không tính phiếu vô hiệu" />
         <Stat label="Phiếu đã dùng" value={formatNumber(t.used)} tone="green" hint={t.issued ? `${((t.used / t.issued) * 100).toFixed(1)}%` : undefined} />
         <Stat label="Phiếu chưa dùng" value={formatNumber(t.remaining)} tone="gold" />
-        <Stat label="Phiếu vô hiệu" value={formatNumber(t.revoked)} />
         <Stat label="Nhập mã sai (1 giờ qua)" value={formatNumber(attempts.failsLastHour)} hint="Mã không tồn tại" />
         <Stat label="Lượt bị chặn tạm (1 giờ qua)" value={formatNumber(attempts.blockedLastHour)} hint="Do thử mã quá nhiều" />
       </div>

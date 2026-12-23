@@ -129,6 +129,8 @@ describe('ticketFacts (Excel toàn bộ phiếu)', () => {
   it('phiếu vô hiệu / dữ liệu lạ', () => {
     expect(ticketFacts({ tokenStatus: 'REVOKED', vote: null }).state).toBe('Phiếu vô hiệu');
     expect(ticketFacts({ tokenStatus: 'USED', vote: null }).state).toBe('Đã dùng, không có lượt bầu');
+    // Phiếu vô hiệu coi như không tồn tại: kể cả còn lượt bầu hợp lệ cũng không tính cho lớp nào.
+    expect(ticketFacts({ tokenStatus: 'REVOKED', vote: vote({}) })).toMatchObject({ state: 'Phiếu vô hiệu', countedProductId: null });
   });
   it('đếm theo tình trạng, giữ thứ tự, luôn có dòng Chưa dùng', () => {
     expect(countTicketStates(['Đã quét giấy', 'Đã bầu online', 'Đã quét giấy'])).toEqual([

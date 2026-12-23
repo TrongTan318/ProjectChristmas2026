@@ -28,7 +28,6 @@ export async function buildResultsPdf(contest: Contest, exportedBy: string): Pro
     ['Tổng số phiếu phát hành', t.issued],
     ['Số phiếu đã sử dụng', t.used],
     ['Số phiếu chưa sử dụng', t.remaining],
-    ['Số phiếu bị vô hiệu', t.revoked],
     ['Số phiếu bầu hợp lệ', t.validVotes],
     ['Số phiếu bầu bị hủy', t.invalidVotes],
   ];

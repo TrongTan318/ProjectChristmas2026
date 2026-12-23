@@ -37,7 +37,6 @@ export async function buildResultsWorkbook(contest: Contest): Promise<Buffer> {
     { k: 'Tổng số phiếu phát hành', v: results.totals.issued },
     { k: 'Phiếu đã dùng', v: results.totals.used },
     { k: 'Phiếu còn lại', v: results.totals.remaining },
-    { k: 'Phiếu vô hiệu', v: results.totals.revoked },
     { k: 'Phiếu bầu hợp lệ', v: results.totals.validVotes },
     { k: 'Phiếu bầu bị hủy', v: results.totals.invalidVotes },
   ]);
@@ -57,8 +56,9 @@ export async function buildResultsWorkbook(contest: Contest): Promise<Buffer> {
   }
   styleHeader(ranking);
 
+  // Kết quả: phiếu vô hiệu coi như không tồn tại (cả lượt bầu gắn với chúng).
   const votes = await prisma.vote.findMany({
-    where: { contestId: contest.id, deletedAt: null },
+    where: { contestId: contest.id, deletedAt: null, token: { status: { not: 'REVOKED' } } },
     orderBy: { createdAt: 'asc' },
     include: { token: { select: { serial: true } }, product: { select: { name: true } } },
   });
@@ -82,7 +82,7 @@ export async function buildResultsWorkbook(contest: Contest): Promise<Buffer> {
   styleHeader(detail);
 
   const tokens = await prisma.voteToken.findMany({
-    where: { contestId: contest.id, deletedAt: null },
+    where: { contestId: contest.id, deletedAt: null, status: { not: 'REVOKED' } },
     orderBy: { serial: 'asc' },
     include: { batch: { select: { label: true } } },
   });
@@ -92,7 +92,6 @@ export async function buildResultsWorkbook(contest: Contest): Promise<Buffer> {
     { header: 'Lô', key: 'batch', width: 28 },
     { header: 'Trạng thái', key: 'status', width: 12 },
     { header: 'Thời điểm dùng', key: 'used', width: 20 },
-    { header: 'Lý do vô hiệu', key: 'reason', width: 30 },
   ];
   for (const t of tokens) {
     tokenSheet.addRow({
@@ -100,7 +99,6 @@ export async function buildResultsWorkbook(contest: Contest): Promise<Buffer> {
       batch: t.batch.label,
       status: STATUS_TOKEN[t.status],
       used: t.usedAt ? formatDateTime(t.usedAt) : '',
-      reason: t.revokeReason ?? '',
     });
   }
   styleHeader(tokenSheet);
@@ -128,7 +126,7 @@ export async function buildVotesWorkbook(contest: Contest, filters: VoteFilters)
         invalidReason: true,
         replacedOnlineProductId: true,
         replacedOnlineAt: true,
-        token: { select: { serial: true } },
+        token: { select: { serial: true, status: true } },
         recordedBy: { select: { name: true } },
       },
     }),
@@ -198,7 +196,11 @@ export async function buildVotesWorkbook(contest: Contest, filters: VoteFilters)
     { header: 'Tổng hợp lệ', key: 'total', width: 13 },
   ];
   const listed = filters.productId ? [filters.productId] : products.filter((p) => !p.deletedAt).map((p) => p.id);
-  const rows = summarizeVotes(listed, votes);
+  // Phiếu vô hiệu coi như không tồn tại trong tổng hợp.
+  const rows = summarizeVotes(
+    listed,
+    votes.filter((v) => v.token.status !== 'REVOKED'),
+  );
   // Ghi số trực tiếp (không công thức): xem trên điện thoại / Zalo cũng đủ số, kể cả số 0.
   for (const r of rows) {
     summary.addRow({
@@ -387,7 +389,7 @@ export async function buildAllTicketsWorkbook(contest: Contest): Promise<Buffer>
     const v = t.vote && !t.vote.deletedAt ? t.vote : null;
     const f = ticketFacts({ tokenStatus: t.status, vote: v });
     facts.push(f);
-    if (v) countedVotes.push(v);
+    if (v && t.status !== 'REVOKED') countedVotes.push(v);
     const row = sheet.addRow({
       no: i + 1,
       serial: formatSerial(t.serial),

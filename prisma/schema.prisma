@@ -84,6 +84,7 @@ model User {
   tokenBatches     TokenBatch[]
   invalidatedVotes Vote[]       @relation("VoteInvalidatedBy")
   recordedVotes    Vote[]       @relation("VoteRecordedBy")
+  revokedTokens    VoteToken[]  @relation("TokenRevokedBy")
   luckyDraws       LuckyDraw[]
 
   @@index([roleId])
@@ -307,6 +308,8 @@ model VoteToken {
   usedAt       DateTime?   @map("used_at")
   revokedAt    DateTime?   @map("revoked_at")
   revokeReason String?     @map("revoke_reason")
+  /// Người vô hiệu phiếu bằng chế độ "Phiếu hủy" ở trang Quét phiếu giấy (để tự gỡ trong 30 phút).
+  revokedById  String?     @map("revoked_by_id")
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @updatedAt @map("updated_at")
   deletedAt    DateTime?   @map("deleted_at")
@@ -316,9 +319,11 @@ model VoteToken {
   zone    Zone?      @relation(fields: [zoneId], references: [id])
   vote    Vote?
   luckyDraw LuckyDraw?
+  revokedBy User?      @relation("TokenRevokedBy", fields: [revokedById], references: [id])
 
   @@unique([contestId, serial])
   @@index([contestId, status])
+  @@index([revokedById, revokedAt])
   @@index([batchId])
   @@index([zoneId])
   @@map("vote_tokens")

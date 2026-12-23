@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getVotingState, pickFeatured, rank, stateToError, voteRedirectPath } from '@/domain/voting';
+import { getVotingState, pickFeatured, rank, stateToError, tokenTotals, voteRedirectPath } from '@/domain/voting';
 import { parseYoutubeId } from '@/lib/media';
 import { fromLocalInput, slugify, toLocalInput } from '@/lib/format';
 
@@ -113,5 +113,15 @@ describe('tiện ích', () => {
     const d = fromLocalInput('2026-12-24T19:30');
     expect(d?.toISOString()).toBe('2026-12-24T12:30:00.000Z');
     expect(toLocalInput(d)).toBe('2026-12-24T19:30');
+  });
+});
+
+describe('tokenTotals (phiếu vô hiệu không tồn tại trong kết quả)', () => {
+  it('tổng số phiếu = đã dùng + còn lại, không tính phiếu vô hiệu', () => {
+    expect(tokenTotals({ ACTIVE: 900, USED: 540, REVOKED: 60 })).toEqual({ issued: 1440, used: 540, remaining: 900 });
+  });
+  it('thiếu nhóm nào coi như 0', () => {
+    expect(tokenTotals({ REVOKED: 5 })).toEqual({ issued: 0, used: 0, remaining: 0 });
+    expect(tokenTotals({})).toEqual({ issued: 0, used: 0, remaining: 0 });
   });
 });
