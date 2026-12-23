@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Prisma } from '@prisma/client';
-import { DEFAULT_RESULT_STATS, parseResultStats, type ResultStatConfig } from '@/domain/result-stats';
+import { DEFAULT_RESULT_STATS, DEFAULT_RESULTS_NOTE, parseResultStats, type ResultStatConfig } from '@/domain/result-stats';
 import { cached, invalidate } from './cache';
 import { prisma } from './db';
 
@@ -29,4 +29,30 @@ export async function saveResultStatsConfig(contestId: string, stats: ResultStat
   });
   invalidate(cacheKey(contestId));
   invalidate('r:');
+}
+
+/** Ghi chú dưới các ô số trên /ket-qua, `settings` key `resultsNote` ({ text }). Chuỗi rỗng = ẩn. */
+export const RESULTS_NOTE_KEY = 'resultsNote';
+
+const noteCacheKey = (contestId: string) => `c:resultsNote:${contestId}`;
+
+export async function getResultsNote(contestId: string): Promise<string> {
+  return cached(noteCacheKey(contestId), 30_000, async () => {
+    const row = await prisma.setting.findUnique({
+      where: { contestId_key: { contestId, key: RESULTS_NOTE_KEY } },
+    });
+    if (!row || row.deletedAt) return DEFAULT_RESULTS_NOTE;
+    const v = row.value as { text?: unknown } | null;
+    return typeof v?.text === 'string' ? v.text : DEFAULT_RESULTS_NOTE;
+  });
+}
+
+export async function saveResultsNote(contestId: string, text: string) {
+  const value = { text } as Prisma.InputJsonValue;
+  await prisma.setting.upsert({
+    where: { contestId_key: { contestId, key: RESULTS_NOTE_KEY } },
+    create: { contestId, key: RESULTS_NOTE_KEY, value },
+    update: { value, deletedAt: null },
+  });
+  invalidate(noteCacheKey(contestId));
 }

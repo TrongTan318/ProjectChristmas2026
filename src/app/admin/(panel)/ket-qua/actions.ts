@@ -1,14 +1,22 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { DEFAULT_RESULT_STATS, parseResultStats } from '@/domain/result-stats';
+import { DEFAULT_RESULT_STATS, MAX_RESULTS_NOTE, parseResultStats } from '@/domain/result-stats';
 import type { ActionState } from '@/lib/action';
+import { normalizeNewlines } from '@/lib/format';
 import { runAction, str, UserError } from '@/server/action';
 import { audit } from '@/server/audit';
-import { requireSuperAdminWithPassword } from '@/server/auth';
+import { requireAdmin, requireSuperAdminWithPassword } from '@/server/auth';
 import { invalidate } from '@/server/cache';
 import { requireActiveContest } from '@/server/contest';
-import { getResultStatsConfig, RESULT_STATS_KEY, saveResultStatsConfig } from '@/server/result-stats';
+import {
+  getResultsNote,
+  getResultStatsConfig,
+  RESULT_STATS_KEY,
+  RESULTS_NOTE_KEY,
+  saveResultsNote,
+  saveResultStatsConfig,
+} from '@/server/result-stats';
 
 /** Lưu các ô số trên /ket-qua (hoặc khôi phục 4 ô mặc định). Super Admin + mật khẩu, có audit. */
 export async function updateResultStats(_prev: ActionState, form: FormData) {
@@ -43,5 +51,21 @@ export async function updateResultStats(_prev: ActionState, form: FormData) {
     revalidatePath('/admin/ket-qua');
     revalidatePath('/ket-qua');
     return reset ? 'Đã khôi phục 4 ô mặc định.' : 'Đã lưu các ô số trên trang Kết quả.';
+  });
+}
+
+/** Lưu ghi chú dưới các ô số (vd "Điểm Sticker"). Mọi Admin, không cần mật khẩu (theo quyết định người dùng); có audit. */
+export async function updateResultsNote(_prev: ActionState, form: FormData) {
+  return runAction(async () => {
+    const user = await requireAdmin();
+    const contest = await requireActiveContest();
+    const text = normalizeNewlines(str(form, 'note'));
+    if (text.length > MAX_RESULTS_NOTE) throw new UserError(`Ghi chú tối đa ${MAX_RESULTS_NOTE.toLocaleString('vi-VN')} ký tự`);
+    const before = await getResultsNote(contest.id);
+    await saveResultsNote(contest.id, text);
+    await audit({ userId: user.id, action: 'results.note.update', entityType: 'Setting', entityId: RESULTS_NOTE_KEY, before: { text: before }, after: { text } });
+    revalidatePath('/admin/ket-qua');
+    revalidatePath('/ket-qua');
+    return text ? 'Đã lưu ghi chú trang Kết quả.' : 'Đã xóa ghi chú — trang Kết quả không còn hiện phần này.';
   });
 }
