@@ -93,3 +93,12 @@ export function parseResultStats(input: unknown): { ok: true; stats: ResultStatC
   }
   return { ok: true, stats };
 }
+
+/** Ghi chú dưới các ô số trên /ket-qua (ký hiệu định dạng như "Ý nghĩa tác phẩm"); chưa lưu = nội dung này. */
+export const DEFAULT_RESULTS_NOTE = [
+  '**Điểm Sticker** (có 2 loại sticker):',
+  '• Sticker của Thiếu Nhi: 1 sticker = **1 điểm**',
+  '• Sticker của BGK - Quý Ân Nhân: 1 sticker = **30 điểm**',
+].join('\n');
+
+export const MAX_RESULTS_NOTE = 2000;

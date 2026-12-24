@@ -7,11 +7,21 @@ import { cn } from '@/lib/format';
  * mọi chữ đều được React tự thoát nên nội dung admin nhập không thể chèn mã. Dùng chung cho trang khách và
  * khung "Xem trước" ở admin (không có 'use client' / 'server-only').
  */
-export function RichText({ text, className }: { text: string; className?: string }) {
+export function RichText({ text, className, tone = 'light' }: { text: string; className?: string; tone?: Tone }) {
   const blocks = parseRichText(text);
   if (!blocks.length) return null;
-  return <div className={cn('space-y-4', className)}>{blocks.map((b, i) => <Block key={i} block={b} />)}</div>;
+  return (
+    <div className={cn('space-y-4', tone === 'dark' && '[&_strong]:text-gold-light', className)}>
+      {blocks.map((b, i) => <Block key={i} block={b} />)}
+    </div>
+  );
 }
+
+/** Kiểu chữ ghi chú trang Kết quả (dùng chung cho trang khách và xem trước ở admin). */
+export const RESULTS_NOTE_CLASS = 'text-base leading-relaxed text-ivory/85 sm:text-lg';
+
+/** Tông nền: `light` (trang tác phẩm, nền sáng) / `dark` (trang Kết quả, nền tối — chữ đậm màu vàng). */
+export type Tone = 'light' | 'dark';
 
 const ALIGN_CLASS: Record<Align, string> = { left: '', center: 'text-center text-balance', right: 'text-right' };
 

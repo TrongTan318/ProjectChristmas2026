@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { RichText } from '@/components/site/RichText';
+import { RESULTS_NOTE_CLASS, RichText } from '@/components/site/RichText';
 import type { Align } from '@/lib/rich-text';
 import { listEnter, setAlign, toggleList as listEdit, toggleWrap, type Edit, type ListKind, type Marker } from '@/lib/rich-text-edit';
 
@@ -18,6 +18,7 @@ export function RichTextEditor({
   defaultValue,
   maxLength,
   rows = 12,
+  dark = false,
 }: {
   name: string;
   label: string;
@@ -25,6 +26,8 @@ export function RichTextEditor({
   defaultValue: string;
   maxLength: number;
   rows?: number;
+  /** Xem trước trên nền tối (trang Kết quả) thay vì nền sáng của trang tác phẩm. */
+  dark?: boolean;
 }) {
   const id = useId();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -145,10 +148,16 @@ export function RichTextEditor({
       </p>
 
       {preview && (
-        <div className="rounded-lg border border-amber-200 bg-[#fbf6ea] p-4 sm:p-6">
-          <p className="mb-3 text-xs font-semibold tracking-wide text-amber-800 uppercase">Xem trước — giống trên trang tác phẩm</p>
+        <div className={dark ? 'rounded-lg border border-[#D4AF37]/30 bg-[#1f0a09] p-4 sm:p-6' : 'rounded-lg border border-amber-200 bg-[#fbf6ea] p-4 sm:p-6'}>
+          <p className={`mb-3 text-xs font-semibold tracking-wide uppercase ${dark ? 'text-[#E8CB6A]' : 'text-amber-800'}`}>
+            {dark ? 'Xem trước — giống trên trang Kết quả' : 'Xem trước — giống trên trang tác phẩm'}
+          </p>
           {value.trim() ? (
-            <RichText text={value} className="text-lg leading-relaxed text-ink/85" />
+            dark ? (
+              <RichText text={value} tone="dark" className={RESULTS_NOTE_CLASS} />
+            ) : (
+              <RichText text={value} className="text-lg leading-relaxed text-ink/85" />
+            )
           ) : (
             <p className="text-sm text-zinc-500 italic">Chưa có nội dung.</p>
           )}
