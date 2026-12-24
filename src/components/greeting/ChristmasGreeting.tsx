@@ -1,11 +1,15 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CHRISTMAS_VERSES, CHRISTMAS_WISHES } from '@/lib/christmas-wishes';
 import { mountGreeting } from './scene';
 import './greeting.css';
 
 const GLINTS = Array.from({ length: 14 }, (_, i) => `g${i + 1}`);
+
+/** Trang xếp vừa khít 1 màn hình: nút nổi sẽ che dòng thông tin ở đáy nên không hiện nút ở đây. */
+const NO_REOPEN_PATHS = ['/vat-pham-ca-nhan'];
 
 interface Props {
   year: number;
@@ -16,15 +20,20 @@ interface Props {
 }
 
 /**
- * Màn chào Giáng Sinh: lớp phủ toàn màn hình hiện 1 lần mỗi phiên trình duyệt (sessionStorage).
+ * Màn chào Giáng Sinh: lớp phủ toàn màn hình tự hiện 1 lần mỗi phiên trình duyệt (sessionStorage);
+ * sau đó khách mở lại bao nhiêu lần cũng được bằng nút "Lời chúc" ở góc dưới bên phải.
  * Server quyết định có gắn component này hay không (theo giờ Việt Nam, cài đặt ở /admin/settings).
  */
 export function ChristmasGreeting({ year, preview = false, onClosed }: Props) {
   const storageKey = `xmas-greeting-${year}`;
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const enterRef = useRef<HTMLButtonElement>(null);
+  const reopenRef = useRef<HTMLButtonElement>(null);
+  /** Khách tự mở lại bằng nút: lúc đóng thì trả tiêu điểm bàn phím về nút. */
+  const reopenedRef = useRef(false);
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
 
@@ -69,7 +78,36 @@ export function ChristmasGreeting({ year, preview = false, onClosed }: Props) {
     };
   }, [open]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (open || !reopenedRef.current) return;
+    reopenedRef.current = false;
+    reopenRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  if (!open) {
+    if (preview || NO_REOPEN_PATHS.includes(pathname)) return null;
+    return (
+      <button
+        type="button"
+        ref={reopenRef}
+        onClick={() => {
+          reopenedRef.current = true;
+          setOpen(true);
+        }}
+        aria-haspopup="dialog"
+        aria-label="Xem lại lời chúc Giáng Sinh"
+        // Dưới header (z-50) để không đè menu; đối diện nút nhạc ở góc trái.
+        className="glass glass-green !fixed right-3 bottom-4 z-[45] flex h-14 items-center gap-1 rounded-full px-3 text-[15px] font-semibold whitespace-nowrap sm:right-4 sm:gap-2 sm:px-5 sm:text-base"
+      >
+        <span aria-hidden className="text-gold-light">
+          ✦
+        </span>
+        <span>
+          Lời chúc<span className="hidden sm:inline"> Giáng Sinh</span>
+        </span>
+      </button>
+    );
+  }
 
   return (
     <div ref={rootRef} className={`xg${shown ? ' on' : ''}`} role="dialog" aria-modal="true" aria-label="Lời chúc Giáng Sinh">
