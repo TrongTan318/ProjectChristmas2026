@@ -10,6 +10,17 @@ export const FLIP_SPEED_MIN = 1;
 export const FLIP_SPEED_MAX = 5;
 export const FLIP_SPEED_DEFAULT = 3;
 export const MIN_REELS = 4;
+/** Cỡ số may mắn trên trang chủ + /ket-qua, % so với cỡ gốc (100% = cỡ trước khi có cài đặt này). */
+export const NUMBER_SCALE_MIN = 80;
+export const NUMBER_SCALE_MAX = 250;
+export const NUMBER_SCALE_DEFAULT = 150;
+
+/** % cỡ số → hệ số nhân cho CSS (`--lucky-num`), luôn trong khoảng cho phép; giá trị lạ → mặc định. */
+export function numberScaleFactor(percent: number): number {
+  if (!Number.isFinite(percent)) return NUMBER_SCALE_DEFAULT / 100;
+  const p = Math.min(NUMBER_SCALE_MAX, Math.max(NUMBER_SCALE_MIN, Math.round(percent)));
+  return p / 100;
+}
 
 /** Nhãn cho 5 mức "Tốc độ nhảy số" ở trang admin. */
 export const FLIP_SPEED_LABELS = ['Chậm', 'Vừa', 'Nhanh', 'Rất nhanh', 'Cực nhanh'] as const;
@@ -95,4 +106,27 @@ export function numberLuckyDraws<T extends { isTest: boolean }>(rows: readonly T
   let real = 0;
   let test = 0;
   return rows.map((r) => ({ ...r, ordinal: r.isTest ? ++test : ++real }));
+}
+
+/** Thông tin hiện kèm số trúng ở trang chủ + /ket-qua, admin bật/tắt ở /admin/lucky-draw. */
+export interface LuckyFieldVisibility {
+  prize: boolean;
+  winner: boolean;
+  status: boolean;
+}
+
+/**
+ * Bỏ dữ liệu của mục đang tắt TRƯỚC khi gửi ra trình duyệt (không chỉ ẩn trên giao diện):
+ * tắt giải thưởng → prizeName null; tắt chủ nhân → winnerName null; tắt trạng thái → claimed false.
+ */
+export function applyLuckyVisibility<T extends { prizeName: string | null; winnerName: string | null; claimed: boolean }>(
+  item: T,
+  show: LuckyFieldVisibility,
+): T {
+  return {
+    ...item,
+    prizeName: show.prize ? item.prizeName : null,
+    winnerName: show.winner ? item.winnerName : null,
+    claimed: show.status ? item.claimed : false,
+  };
 }

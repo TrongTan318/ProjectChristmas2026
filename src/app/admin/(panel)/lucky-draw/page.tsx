@@ -27,6 +27,7 @@ import {
   setLuckyTestModeAction,
   updateLuckyDrawSettings,
 } from './actions';
+import { NumberScaleField } from './NumberScaleField';
 import { RangeField } from './RangeField';
 import { SoundField } from './SoundField';
 
@@ -130,6 +131,18 @@ export default async function LuckyDrawAdminPage() {
           <Field label="Tiêu đề trên màn hình">
             <Input name="title" maxLength={120} defaultValue={settings.title} placeholder="Quay Số May Mắn" />
           </Field>
+          <div className="md:col-span-2">
+            <NumberScaleField defaultValue={settings.numberScale} />
+          </div>
+          <fieldset className="md:col-span-2">
+            <legend className="mb-2 text-sm font-medium text-zinc-800">Thông tin hiện kèm số trúng (trang chủ + trang Kết quả)</legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <Checkbox name="showPrize" label="Giải thưởng" defaultChecked={settings.showPrize} />
+              <Checkbox name="showWinner" label="Chủ nhân" defaultChecked={settings.showWinner} />
+              <Checkbox name="showStatus" label="Trạng thái nhận giải" defaultChecked={settings.showStatus} />
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">Bỏ tick thì mục đó không hiện và không được gửi ra trang công khai. Thông tin vẫn được lưu, bật lại là hiện.</p>
+          </fieldset>
           <div className="md:col-span-2">
             <Checkbox name="fireworks" label="Bắn pháo hoa + pháo giấy khi ra số" defaultChecked={settings.fireworks} />
           </div>

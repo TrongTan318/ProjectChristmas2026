@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyLuckyVisibility,
   clampFlipSpeed,
   clampSpinSeconds,
   flipIntervalAt,
   flipIntervalMs,
   formatLuckySerial,
   numberLuckyDraws,
+  numberScaleFactor,
   reelCount,
   reelStopTimes,
   serialDigits,
@@ -96,5 +98,37 @@ describe('đánh số lượt quay (quay thật / quay thử)', () => {
   });
   it('danh sách rỗng', () => {
     expect(numberLuckyDraws([])).toEqual([]);
+  });
+});
+
+describe('numberScaleFactor', () => {
+  it('đổi % sang hệ số, giới hạn 80–250%, giá trị lạ → mặc định 150%', () => {
+    expect(numberScaleFactor(100)).toBe(1);
+    expect(numberScaleFactor(150)).toBe(1.5);
+    expect(numberScaleFactor(10)).toBe(0.8);
+    expect(numberScaleFactor(999)).toBe(2.5);
+    expect(numberScaleFactor(Number.NaN)).toBe(1.5);
+    expect(numberScaleFactor(152.4)).toBe(1.52);
+  });
+});
+
+describe('applyLuckyVisibility', () => {
+  const item = { id: 'x', serial: '0957', prizeName: 'Xe đạp', winnerName: 'Anh A', claimed: true };
+
+  it('bật cả 3 → giữ nguyên', () => {
+    expect(applyLuckyVisibility(item, { prize: true, winner: true, status: true })).toEqual(item);
+  });
+
+  it('tắt mục nào thì bỏ dữ liệu mục đó trước khi gửi ra ngoài, giữ số', () => {
+    expect(applyLuckyVisibility(item, { prize: false, winner: true, status: true })).toEqual({ ...item, prizeName: null });
+    expect(applyLuckyVisibility(item, { prize: true, winner: false, status: true })).toEqual({ ...item, winnerName: null });
+    expect(applyLuckyVisibility(item, { prize: true, winner: true, status: false })).toEqual({ ...item, claimed: false });
+    expect(applyLuckyVisibility(item, { prize: false, winner: false, status: false })).toEqual({
+      id: 'x',
+      serial: '0957',
+      prizeName: null,
+      winnerName: null,
+      claimed: false,
+    });
   });
 });

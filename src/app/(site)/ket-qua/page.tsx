@@ -26,6 +26,9 @@ export default async function ResultsPage() {
           <h3 className="mb-6 text-center font-serif text-2xl text-gold-light">Top {settings.rankingTopN} hang đá được yêu thích</h3>
           <ResultsBoard initial={results} topN={settings.rankingTopN} note={note} />
         </div>
+      </div>
+      {/* Rộng hơn phần xếp hạng: 4 thẻ số / hàng mà số vẫn to (theo yêu cầu người dùng). */}
+      <div className="mx-auto max-w-[90rem] px-4 sm:px-6">
         <LuckyResults initial={lucky} />
       </div>
     </section>
