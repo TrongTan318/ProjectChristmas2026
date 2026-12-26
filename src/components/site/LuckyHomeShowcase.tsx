@@ -33,11 +33,16 @@ export function LuckyHomeShowcase({ initial, contestName }: { initial: LuckyResu
 
   if (!data.visible || data.items.length === 0) return null;
 
+  const show = data.show ?? { prize: true, winner: true, status: true };
   const total = data.items.length;
   const claimed = data.items.filter((i) => i.claimed).length;
 
   return (
-    <section className="snap-page relative overflow-hidden bg-museum" aria-labelledby="lucky-home-title">
+    <section
+      className="snap-page relative overflow-hidden bg-museum"
+      aria-labelledby="lucky-home-title"
+      style={{ '--lucky-num': data.numberScale ?? 1 } as React.CSSProperties}
+    >
       <div className="lucky-home-glow pointer-events-none absolute inset-0" aria-hidden />
       <div className="relative mx-auto flex w-full max-w-5xl flex-col items-center px-3 sm:px-6">
         <div className="lucky-board w-full">
@@ -70,19 +75,23 @@ export function LuckyHomeShowcase({ initial, contestName }: { initial: LuckyResu
                 <thead>
                   <tr>
                     <th scope="col" className="hidden w-16 text-center sm:table-cell">STT</th>
-                    <th scope="col" className="w-[5.5rem] text-center sm:w-40">
+                    <th scope="col" className="lucky-serial-home-col text-center">
                       <span className="sm:hidden">Số</span>
                       <span className="hidden sm:inline">Số may mắn</span>
                     </th>
-                    <th scope="col">
-                      <span className="sm:hidden">Giải · Chủ nhân</span>
-                      <span className="hidden sm:inline">Giải thưởng</span>
-                    </th>
-                    <th scope="col" className="hidden sm:table-cell">Chủ nhân</th>
-                    <th scope="col" className="w-12 text-center sm:w-48">
-                      <span className="sm:hidden" aria-hidden>Nhận</span>
-                      <span className="sr-only sm:not-sr-only">Trạng thái</span>
-                    </th>
+                    {(show.prize || show.winner) && (
+                      <th scope="col" className={show.prize ? '' : 'sm:hidden'}>
+                        <span className="sm:hidden">{show.prize && show.winner ? 'Giải · Chủ nhân' : show.prize ? 'Giải thưởng' : 'Chủ nhân'}</span>
+                        <span className="hidden sm:inline">Giải thưởng</span>
+                      </th>
+                    )}
+                    {show.winner && <th scope="col" className="hidden sm:table-cell">Chủ nhân</th>}
+                    {show.status && (
+                      <th scope="col" className="w-12 text-center sm:w-48">
+                        <span className="sm:hidden" aria-hidden>Nhận</span>
+                        <span className="sr-only sm:not-sr-only">Trạng thái</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -93,15 +102,24 @@ export function LuckyHomeShowcase({ initial, contestName }: { initial: LuckyResu
                         <span className="block text-[10px] leading-none text-ivory/45 sm:hidden">#{r.ordinal}</span>
                         <Serial value={r.serial} />
                       </td>
-                      <td>
-                        <span className="block font-serif text-base font-semibold text-gold sm:text-xl">{r.prizeName || 'Giải may mắn'}</span>
-                        <span className={`block text-sm break-words sm:hidden ${r.winnerName ? 'text-ivory/90' : 'text-ivory/45 italic'}`}>
+                      {(show.prize || show.winner) && (
+                        <td className={show.prize ? '' : 'sm:hidden'}>
+                          {show.prize && (
+                            <span className="block font-serif text-base font-semibold text-gold sm:text-xl">{r.prizeName || 'Giải may mắn'}</span>
+                          )}
+                          {show.winner && (
+                            <span className={`block text-sm break-words sm:hidden ${r.winnerName ? 'text-ivory/90' : 'text-ivory/45 italic'}`}>
+                              {r.winnerName || 'Đang chờ xác nhận'}
+                            </span>
+                          )}
+                        </td>
+                      )}
+                      {show.winner && (
+                        <td className={`hidden text-lg break-words sm:table-cell ${r.winnerName ? 'text-ivory' : 'text-ivory/45 italic'}`}>
                           {r.winnerName || 'Đang chờ xác nhận'}
-                        </span>
-                      </td>
-                      <td className={`hidden text-lg break-words sm:table-cell ${r.winnerName ? 'text-ivory' : 'text-ivory/45 italic'}`}>
-                        {r.winnerName || 'Đang chờ xác nhận'}
-                      </td>
+                        </td>
+                      )}
+                      {show.status && (
                       <td className="text-center">
                         <span
                           className={`inline-flex items-center justify-center gap-1.5 rounded-full text-sm font-medium whitespace-nowrap sm:px-3 sm:py-1 ${
@@ -113,6 +131,7 @@ export function LuckyHomeShowcase({ initial, contestName }: { initial: LuckyResu
                           <span className="sr-only sm:not-sr-only">{r.claimed ? 'Đã nhận giải' : 'Chưa nhận giải'}</span>
                         </span>
                       </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -120,7 +139,7 @@ export function LuckyHomeShowcase({ initial, contestName }: { initial: LuckyResu
             </div>
 
             <p className="mt-3 text-center text-xs text-ivory/55 sm:mt-4 sm:text-sm">
-              {total} số trúng giải · {claimed}/{total} giải đã trao
+              {total} số trúng giải{show.status && ` · ${claimed}/${total} giải đã trao`}
             </p>
           </div>
         </div>
@@ -140,7 +159,7 @@ export function LuckyHomeShowcase({ initial, contestName }: { initial: LuckyResu
 function Serial({ value }: { value: string }) {
   return (
     <span
-      className="inline-flex font-serif text-[1.6rem] leading-none font-bold text-gold-light lining-nums sm:text-[2.1rem]"
+      className="lucky-serial-home inline-flex font-serif leading-none font-bold text-gold-light lining-nums"
     >
       <span className="sr-only">{value}</span>
       {value.split('').map((d, i) => (
