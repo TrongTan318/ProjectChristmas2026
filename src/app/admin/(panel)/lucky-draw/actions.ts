@@ -39,6 +39,10 @@ export async function updateLuckyDrawSettings(_prev: ActionState, form: FormData
       flipSpeed: int(form, 'flipSpeed', before.flipSpeed),
       volume: int(form, 'volume', before.volume),
       fireworks: bool(form, 'fireworks'),
+      numberScale: int(form, 'numberScale', before.numberScale),
+      showPrize: bool(form, 'showPrize'),
+      showWinner: bool(form, 'showWinner'),
+      showStatus: bool(form, 'showStatus'),
     });
     await saveLuckyDrawSettings(contest.id, next);
     await audit({ userId: user.id, action: 'luckydraw.settings', entityType: 'Setting', before, after: next });

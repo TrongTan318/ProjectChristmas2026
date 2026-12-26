@@ -609,6 +609,17 @@ body {
   color: transparent;
   filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.35));
 }
+/* Cỡ số may mắn: --lucky-num do admin chỉnh (% ở /admin/lucky-draw, 1 = cỡ gốc), đặt trên khung chứa. */
+.lucky-serial-home { font-size: calc(1.6rem * var(--lucky-num, 1)); }
+.lucky-serial-home-col { width: calc(5.5rem * var(--lucky-num, 1)); }
+/* Thẻ số ở /ket-qua: không vượt bề rộng thẻ (cqw) dù admin chỉnh cỡ số rất to. */
+.lucky-card { container-type: inline-size; }
+.lucky-serial-card { font-size: min(calc(1.875rem * var(--lucky-num, 1)), 28cqw); }
+@media (min-width: 40rem) {
+  .lucky-serial-home { font-size: calc(2.1rem * var(--lucky-num, 1)); }
+  .lucky-serial-home-col { width: calc(10rem * var(--lucky-num, 1)); }
+  .lucky-serial-card { font-size: min(calc(2.25rem * var(--lucky-num, 1)), 28cqw); }
+}
 /* Bảng vàng kết quả quay số (trang chủ): viền vàng kép, mặt đỏ đậm, bảng có đầu cột cố định. */
 .lucky-board {
   padding: 3px;

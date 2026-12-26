@@ -3,12 +3,18 @@ import { randomInt } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import {
+  applyLuckyVisibility,
   FLIP_SPEED_DEFAULT,
   FLIP_SPEED_MAX,
   FLIP_SPEED_MIN,
   formatLuckySerial,
+  NUMBER_SCALE_DEFAULT,
+  NUMBER_SCALE_MAX,
+  NUMBER_SCALE_MIN,
   numberLuckyDraws,
+  numberScaleFactor,
   reelCount,
+  type LuckyFieldVisibility,
   SPIN_SECONDS_DEFAULT,
   SPIN_SECONDS_MAX,
   SPIN_SECONDS_MIN,
@@ -34,6 +40,12 @@ export const luckyDrawSettingsSchema = z.object({
   /** Âm lượng 0–100 (%). */
   volume: z.number().int().min(0).max(100).default(80),
   fireworks: z.boolean().default(true),
+  /** Cỡ số may mắn trên trang chủ + /ket-qua (%). */
+  numberScale: z.number().int().min(NUMBER_SCALE_MIN).max(NUMBER_SCALE_MAX).default(NUMBER_SCALE_DEFAULT),
+  /** Hiện giải thưởng / chủ nhân / trạng thái nhận giải kèm số trúng (trang chủ + /ket-qua). */
+  showPrize: z.boolean().default(true),
+  showWinner: z.boolean().default(true),
+  showStatus: z.boolean().default(true),
   /** Hiện mục "Kết quả quay số may mắn" trên trang /ket-qua (mặc định tắt: BTC chủ động công bố). */
   showOnResults: z.boolean().default(false),
   /** Hiện khung kết quả quay số trên trang chủ (mặc định tắt). */
@@ -340,6 +352,10 @@ export interface LuckyResultItem {
 export interface LuckyResults {
   visible: boolean;
   items: LuckyResultItem[];
+  /** Hệ số cỡ số may mắn (1 = cỡ gốc), từ cài đặt `numberScale`. */
+  numberScale: number;
+  /** Mục nào đang hiện; mục tắt thì dữ liệu đã bị bỏ ở server. */
+  show: LuckyFieldVisibility;
 }
 
 /**
@@ -350,7 +366,9 @@ export async function getPublicLuckyResults(contestId: string, place: LuckyResul
   return cached(`r:luckyresults:${contestId}:${place}`, 5_000, async () => {
     const settings = await getLuckyDrawSettings(contestId);
     const on = place === 'home' ? settings.showOnHome : settings.showOnResults;
-    if (!on) return { visible: false, items: [] };
+    const numberScale = numberScaleFactor(settings.numberScale);
+    const show = { prize: settings.showPrize, winner: settings.showWinner, status: settings.showStatus };
+    if (!on) return { visible: false, items: [], numberScale, show };
     const [rows, max] = await Promise.all([
       prisma.luckyDraw.findMany({
         where: { contestId, isTest: false },
@@ -362,7 +380,9 @@ export async function getPublicLuckyResults(contestId: string, place: LuckyResul
     const reels = reelCount(max._max.serial ?? 0);
     return {
       visible: true,
-      items: rows.map((r, i) => ({
+      numberScale,
+      show,
+      items: rows.map((r, i) => applyLuckyVisibility({
         id: r.id,
         ordinal: i + 1,
         serial: formatLuckySerial(r.serial, reels),
@@ -370,7 +390,7 @@ export async function getPublicLuckyResults(contestId: string, place: LuckyResul
         winnerName: r.winnerName,
         claimed: r.claimedAt !== null,
         at: r.createdAt.toISOString(),
-      })),
+      }, show)),
     };
   });
 }
